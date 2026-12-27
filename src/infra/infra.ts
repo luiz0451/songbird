@@ -1,3 +1,5 @@
+import type {Path} from './path.ts';
+
 /** What the configuration says, which is not a proof that it works. */
 export interface Link {
   kind: 'allow' | 'deny' | 'flow';
@@ -40,6 +42,8 @@ export interface SubnetResource extends Base {
   zone: string;
   /** Without the local one, which every route table has. */
   routes: ReadonlyArray<{destination: string; target: string}>;
+  /** Where its traffic goes with the endpoints counted in. */
+  paths: readonly Path[];
 }
 
 export interface InstanceResource extends Base {

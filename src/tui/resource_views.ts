@@ -106,10 +106,14 @@ const VIEWS: {
     frame: 'subnet',
     summary: ({cidr, zone, routes}) =>
       [cidr, zone, ...routes.map(routeText)].join(', '),
-    body: ({cidr, zone, routes}) => [
+    body: ({cidr, zone, routes, paths}) => [
       [{text: `${cidr} ${zone}`, role: 'muted'}],
       ...routes.map((route): Token[] => [
         {text: routeText(route), role: 'value'},
+      ]),
+      ...paths.map(({to, via}): Token[] => [
+        {text: `${to} via `, role: 'muted'},
+        {text: via, role: via.endsWith('endpoint') ? 'right' : 'muted'},
       ]),
     ],
   },

@@ -116,6 +116,7 @@ test('draws what is inside a network inside its box', () => {
       cidr: '10.0.1.0/24',
       zone,
       routes: [],
+      paths: [],
       links: [],
     })),
     {
