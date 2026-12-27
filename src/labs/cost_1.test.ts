@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
 import {test} from 'node:test';
-import {CreateNotificationCommand} from '@aws-sdk/client-budgets';
+import {promisify} from 'node:util';
 import {CreateTagsCommand, DescribeVolumesCommand} from '@aws-sdk/client-ec2';
-import {createAws} from '../floci/aws.ts';
+import {createAws, localAwsEnv} from '../floci/aws.ts';
 import {COST_1} from './cost_1.ts';
 import {failures} from './testing.ts';
 
@@ -13,17 +14,16 @@ test('passes with a forecast and the tag, and setup breaks it again', async () =
   await COST_1.setup(aws);
   assert.deepEqual(await failures(COST_1, aws), [FORECAST, TAGS]);
 
-  await aws.budgets.send(
-    new CreateNotificationCommand({
-      AccountId: aws.accountId,
-      BudgetName: 'shop-monthly',
-      Notification: {
-        NotificationType: 'FORECASTED',
-        ComparisonOperator: 'GREATER_THAN',
-        Threshold: 100,
-      },
-      Subscribers: [{SubscriptionType: 'EMAIL', Address: 'team@shop.example'}],
-    }),
+  // With the AWS CLI, which sends the threshold as 100.0.
+  await promisify(execFile)(
+    'aws',
+    `budgets create-notification --account-id ${aws.accountId}
+      --budget-name shop-monthly
+      --notification NotificationType=FORECASTED,ComparisonOperator=GREATER_THAN,Threshold=100
+      --subscribers SubscriptionType=EMAIL,Address=team@shop.example`.split(
+      /\s+/,
+    ),
+    {env: localAwsEnv(aws, process.env)},
   );
   const {Volumes = []} = await aws.ec2.send(new DescribeVolumesCommand({}));
   const untagged = Volumes.find(

@@ -3,7 +3,6 @@ import {
   DeleteBudgetCommand,
   DescribeBudgetCommand,
   DescribeNotificationsForBudgetCommand,
-  DescribeSubscribersForNotificationCommand,
   NotFoundException,
 } from '@aws-sdk/client-budgets';
 import {
@@ -26,27 +25,23 @@ async function volumesOf({ec2}: Aws) {
   return Volumes;
 }
 
-/** Whether someone hears about a forecast at or below the limit. */
+/**
+ * Whether there is a warning for a forecast at or below the limit. It always
+ * has a subscriber: without the last one, AWS deletes the notification.
+ */
 async function warnsBefore({budgets, accountId}: Aws): Promise<boolean> {
-  const budget = {AccountId: accountId, BudgetName};
   const {Notifications = []} = await budgets.send(
-    new DescribeNotificationsForBudgetCommand(budget),
+    new DescribeNotificationsForBudgetCommand({
+      AccountId: accountId,
+      BudgetName,
+    }),
   );
-  for (const Notification of Notifications) {
-    const {NotificationType, ComparisonOperator, Threshold = 0} = Notification;
-    if (
-      NotificationType !== 'FORECASTED' ||
-      ComparisonOperator !== 'GREATER_THAN' ||
-      Threshold > 100
-    ) {
-      continue;
-    }
-    const {Subscribers = []} = await budgets.send(
-      new DescribeSubscribersForNotificationCommand({...budget, Notification}),
-    );
-    if (Subscribers.length) return true;
-  }
-  return false;
+  return Notifications.some(
+    ({NotificationType, ComparisonOperator, Threshold = 0}) =>
+      NotificationType === 'FORECASTED' &&
+      ComparisonOperator === 'GREATER_THAN' &&
+      Threshold <= 100,
+  );
 }
 
 export const COST_1: Lab = {
