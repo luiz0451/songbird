@@ -1,0 +1,14 @@
+{
+  "name": "songbird",
+  "services": {
+    "floci": {
+      "image": "floci/floci:2.7.0",
+      "ports": ["127.0.0.1:4566:4566"],
+      "volumes": ["/var/run/docker.sock:/var/run/docker.sock"],
+      "environment": {
+        "FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED": "true",
+        "FLOCI_SERVICES_UI_BIND_ADDRESS": "127.0.0.1"
+      }
+    }
+  }
+}

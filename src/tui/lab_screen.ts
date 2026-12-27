@@ -95,7 +95,7 @@ function checkList(
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   if ('code' in error && error.code === 'ECONNREFUSED') {
-    return 'Floci did not answer. Run `docker compose up -d --wait` in another terminal, then press **r**.';
+    return 'Floci did not answer. Open Songbird again to start it.';
   }
   return `${error.message || error.name}\n\nPress **r** to try again.`;
 }
