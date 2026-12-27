@@ -15,8 +15,8 @@ test('a command shows the service, the operation, the flags and the values', () 
       'value aws',
       'name iam',
       'name get-role',
-      'accent --role-name',
-      'accent --query',
+      'info --role-name',
+      'info --query',
       "right 'Role'",
     ],
   );
@@ -26,7 +26,7 @@ test('a policy inside a command is colored as JSON', () => {
   const command = `aws iam put --doc '{"Effect":"Allow"}'`;
   assert.deepEqual(colored(highlightCommand(command)).slice(4), [
     'muted {',
-    'accent "Effect"',
+    'info "Effect"',
     'muted :',
     'right "Allow"',
     'muted }',

@@ -4,6 +4,7 @@ import {
   fg,
   ScrollBoxRenderable,
   StyledText,
+  TextAttributes,
   TextRenderable,
   type CliRenderer,
   type TextChunk,
@@ -11,12 +12,11 @@ import {
 import {shortArn, type Link, type Resource} from '../infra/infra.ts';
 import {drawDiagram} from './diagram.ts';
 import {describe} from './resource_views.ts';
-import {borderOf} from './symbols.ts';
-import {scrollStyle, type Role, type Theme} from './theme.ts';
+import {areaStyle, scrollStyle, type Role, type Theme} from './theme.ts';
 import type {Symbols} from './symbols.ts';
 
 const LINKS: Record<Link['kind'], {role: Role; head: 'pass' | 'stop'}> = {
-  allow: {role: 'accent', head: 'pass'},
+  allow: {role: 'info', head: 'pass'},
   deny: {role: 'wrong', head: 'stop'},
   flow: {role: 'right', head: 'pass'},
 };
@@ -59,15 +59,19 @@ function createPane(
   });
   scroll.add(text);
   const view = new BoxRenderable(renderer, {
-    border: true,
-    customBorderChars: borderOf(theme.symbols),
-    borderColor: theme.muted,
-    title: ` ${title} `,
-    titleColor: theme.value,
-    paddingX: 1,
+    ...areaStyle(theme),
+    gap: 1,
     flexGrow: 2,
     flexBasis: 0,
   });
+  view.add(
+    new TextRenderable(renderer, {
+      content: title,
+      fg: theme.text,
+      attributes: TextAttributes.BOLD,
+      flexShrink: 0,
+    }),
+  );
   view.add(scroll);
 
   let shown: readonly Resource[] = [];

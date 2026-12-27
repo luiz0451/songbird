@@ -49,7 +49,7 @@ export function createOptionMenu(
       return [
         fg(theme.name)(separator),
         start + index === chosen
-          ? badge(theme, 'name', cell)
+          ? badge(theme, 'accent', cell)
           : fg(theme.name)(` ${cell} `),
       ];
     });

@@ -41,11 +41,15 @@ export interface Symbols {
   again: string;
   previous: string;
   move: string;
+  choose: string;
+  turn: string;
   progress: {done: string; left: string};
   message: {there: string; none: string};
   heads: {pass: string; stop: string};
   branch: {next: string; last: string};
-  hasScrollbar: boolean;
+  bar: string;
+  /** Block characters: the scroll bar and the big title. */
+  hasBlocks: boolean;
 }
 
 export type SymbolSet = 'nerd' | 'ascii';
@@ -78,8 +82,8 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
     },
     lines: ' │││─╯╮┤─╰╭├─┴┬┼',
     spinner: ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'],
-    pass: '✔',
-    fail: '✘',
+    pass: '\uf00c',
+    fail: '\uf00d',
     pending: '◌',
     fresh: '●',
     prompt: '❯',
@@ -87,11 +91,14 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
     again: '↩',
     previous: '↑',
     move: '↑ ↓ ← →',
+    choose: '↑ ↓',
+    turn: '← →',
     progress: {done: '━', left: '┄'},
     message: {there: '▮', none: '▯'},
     heads: {pass: '▶', stop: '✕'},
     branch: {next: '├─', last: '└─'},
-    hasScrollbar: true,
+    bar: '┃',
+    hasBlocks: true,
   },
   ascii: {
     icons: {
@@ -126,29 +133,31 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
     again: '<',
     previous: 'up',
     move: 'arrows',
+    choose: 'up/down',
+    turn: 'left/right',
     progress: {done: '=', left: '.'},
     message: {there: '#', none: '.'},
     heads: {pass: '>', stop: 'x'},
     branch: {next: '|-', last: '`-'},
-    // OpenTUI draws it with blocks and has no other way.
-    hasScrollbar: false,
+    bar: '|',
+    // OpenTUI has no other way to draw them.
+    hasBlocks: false,
   },
 };
 
-/** The plain frame, for the boxes that OpenTUI draws. */
-export function borderOf({frames}: Symbols): BorderCharacters {
-  const {top, bottom, side} = frames.plain;
+/** The left side of a panel. OpenTUI asks for the whole frame. */
+export function barOf({bar}: Symbols): BorderCharacters {
   return {
-    topLeft: top[0],
-    topRight: top[2],
-    bottomLeft: bottom[0],
-    bottomRight: bottom[2],
-    horizontal: top[1],
-    vertical: side,
-    topT: top[1],
-    bottomT: bottom[1],
-    leftT: side,
-    rightT: side,
-    cross: side,
+    topLeft: bar,
+    topRight: ' ',
+    bottomLeft: bar,
+    bottomRight: ' ',
+    horizontal: ' ',
+    vertical: bar,
+    topT: ' ',
+    bottomT: ' ',
+    leftT: bar,
+    rightT: ' ',
+    cross: ' ',
   };
 }

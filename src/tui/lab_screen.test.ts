@@ -66,8 +66,8 @@ test('c checks and shows each result with a symbol', async () => {
   await using screen = await open();
   await screen.shows('◌ Reads');
   screen.mockInput.pressKey('c');
-  const frame = await screen.shows('✘ Cannot write');
-  assert.match(frame, /✔ Reads/);
+  const frame = await screen.shows('\uf00d Cannot write');
+  assert.match(frame, /\uf00c Reads/);
   assert.match(frame, /1\/2/);
   assert.match(frame, /Not yet/);
 });
@@ -146,7 +146,7 @@ test('says that a silent command worked', async () => {
   await using screen = await open();
   screen.mockInput.pressKey('t');
   await run(screen, 'true');
-  await screen.shows('✔ done');
+  await screen.shows('\uf00c done');
 });
 
 test('esc goes back to the lab and keeps the output', async () => {
@@ -157,7 +157,7 @@ test('esc goes back to the lab and keeps the output', async () => {
   screen.mockInput.pressEscape();
   await screen.shows('c check');
   screen.mockInput.pressKey('c');
-  assert.match(await screen.shows('✘ Cannot write'), /q42/);
+  assert.match(await screen.shows('\uf00d Cannot write'), /q42/);
 });
 
 test('up brings the last command back', async () => {
@@ -200,7 +200,7 @@ test('tab goes around the options, and shift+tab goes back', async () => {
   mockInput.pressTab();
   await shows('❯ aws iam get-role-template-version');
   mockInput.pressTab();
-  assert.match(await shows('❯ aws iam get-role '), /❯ aws iam get-role +│/);
+  assert.match(await shows('❯ aws iam get-role '), /❯ aws iam get-role {3,}/);
   mockInput.pressTab({shift: true});
   await shows('❯ aws iam get-role-template-version');
 });

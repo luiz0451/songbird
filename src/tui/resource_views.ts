@@ -70,7 +70,7 @@ const VIEWS: {
   // One cell for each message.
   queue: {
     icon: 'queue',
-    color: 'accent',
+    color: 'info',
     frame: 'queue',
     summary: ({waiting, inFlight}) =>
       `${waiting} waiting${inFlight ? `, ${inFlight} in flight` : ''}`,
@@ -79,7 +79,7 @@ const VIEWS: {
       const taken = Math.min(inFlight, QUEUE_CELLS - full);
       return [
         [
-          {text: message.there.repeat(full), role: 'accent'},
+          {text: message.there.repeat(full), role: 'info'},
           {text: message.there.repeat(taken), role: 'value'},
           {
             text: message.none.repeat(QUEUE_CELLS - full - taken),
@@ -95,7 +95,7 @@ const VIEWS: {
   },
   vpc: {
     icon: 'vpc',
-    color: 'accent',
+    color: 'info',
     frame: 'plain',
     summary: ({cidr}) => cidr,
     body: ({cidr}) => [[{text: cidr, role: 'muted'}]],

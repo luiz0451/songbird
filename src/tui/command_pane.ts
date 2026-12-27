@@ -9,6 +9,7 @@ import {
   InputRenderableEvents,
   ScrollBoxRenderable,
   StyledText,
+  TextAttributes,
   SyntaxStyle,
   TextRenderable,
   type CliRenderer,
@@ -18,8 +19,7 @@ import {
 import {complete} from './complete.ts';
 import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
 import {createOptionMenu} from './option_menu.ts';
-import {borderOf} from './symbols.ts';
-import {scrollStyle, type Role, type Theme} from './theme.ts';
+import {panelStyle, scrollStyle, type Role, type Theme} from './theme.ts';
 
 const MAX_OUTPUT_CHARS = 50_000;
 const SPINNER_MS = 80;
@@ -43,6 +43,8 @@ export interface CommandPane {
   closeOptions(): boolean;
   focus(): void;
   blur(): void;
+  /** Stops the running command. */
+  close(): void;
 }
 
 /**
@@ -117,22 +119,25 @@ export function createCommandPane(
   line.add(input);
 
   const view = new BoxRenderable(renderer, {
-    border: true,
-    customBorderChars: borderOf(symbols),
-    titleColor: theme.value,
-    borderColor: theme.muted,
-    title: ` ${symbols.icons.terminal} AWS CLI on Floci `,
-    flexGrow: 3,
-    flexBasis: 0,
-    paddingX: 1,
+    ...panelStyle(theme),
+    gap: 1,
+    flexShrink: 0,
   });
+  view.add(
+    new TextRenderable(renderer, {
+      content: `${symbols.icons.terminal} AWS CLI on Floci`,
+      fg: theme.text,
+      attributes: TextAttributes.BOLD,
+      flexShrink: 0,
+    }),
+  );
   view.add(scroll);
   view.add(menu.view);
   view.add(line);
 
   const entries: Entry[] = [];
   const write = (kind: Entry['kind'], text: string) => {
-    if (renderer.isDestroyed) return;
+    if (view.isDestroyed) return;
     const last = entries.at(-1);
     // An answer arrives in pieces, and is only colored right as a whole.
     if (last?.kind === kind) last.text += text;
@@ -187,7 +192,7 @@ export function createCommandPane(
     const finish = () => {
       clearInterval(spinner);
       running = undefined;
-      if (!renderer.isDestroyed) prompt.content = promptText;
+      if (!view.isDestroyed) prompt.content = promptText;
     };
 
     let answered = false;
@@ -222,7 +227,7 @@ export function createCommandPane(
     const asked = input.value;
     const completion = await complete(asked, env);
     // The person kept typing: this answer is about an older command.
-    if (renderer.isDestroyed || input.value !== asked) return;
+    if (view.isDestroyed || input.value !== asked) return;
     fill(completion.command);
     if (completion.options.length) menu.open(completion);
   };
@@ -279,11 +284,17 @@ export function createCommandPane(
     },
     focus() {
       view.borderColor = theme.accent;
+      view.backgroundColor = theme.element;
       input.focus();
     },
     blur() {
-      view.borderColor = theme.muted;
+      view.borderColor = theme.border;
+      view.backgroundColor = theme.panel;
       input.blur();
+    },
+    close() {
+      stop();
+      renderer.off('destroy', stop);
     },
   };
 }

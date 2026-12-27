@@ -18,7 +18,7 @@ const PADDING = 2;
 const BOX_SHARE = 0.6;
 
 const LINK_COLORS: Record<Link['kind'], Role> = {
-  allow: 'accent',
+  allow: 'info',
   deny: 'wrong',
   flow: 'right',
 };

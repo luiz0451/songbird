@@ -8,7 +8,7 @@ export interface Token {
 type Rule = readonly [pattern: RegExp, role: Role | 'json'];
 
 const JSON_RULES: readonly Rule[] = [
-  [/"(?:[^"\\]|\\.)*"(?=\s*:)/y, 'accent'],
+  [/"(?:[^"\\]|\\.)*"(?=\s*:)/y, 'info'],
   [/"(?:[^"\\]|\\.)*"/y, 'right'],
   [/(?:-?\d[\d.eE+-]*|true|false|null)\b/y, 'value'],
   [/[{}[\],:]+/y, 'muted'],
@@ -16,7 +16,7 @@ const JSON_RULES: readonly Rule[] = [
 const COMMAND_RULES: readonly Rule[] = [
   [/(?<=^\s*)aws(?!\S)/y, 'value'],
   [/(?<=^\s*aws\s+(?:[\w-]+\s+)?)[a-z][\w-]*/y, 'name'],
-  [/(?<=\s)--?[\w-]+/y, 'accent'],
+  [/(?<=\s)--?[\w-]+/y, 'info'],
   // A policy: colored inside the quotes too.
   [/'\s*[{[][^']*'?/y, 'json'],
   [/'[^']*'?|"(?:[^"\\]|\\.)*"?/y, 'right'],
