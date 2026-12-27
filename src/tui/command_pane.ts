@@ -9,7 +9,6 @@ import {
   InputRenderableEvents,
   ScrollBoxRenderable,
   StyledText,
-  TextAttributes,
   SyntaxStyle,
   TextRenderable,
   type CliRenderer,
@@ -19,7 +18,7 @@ import {
 import {complete} from './complete.ts';
 import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
 import {createOptionMenu} from './option_menu.ts';
-import {panelStyle, scrollStyle, type Role, type Theme} from './theme.ts';
+import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
 
 const MAX_OUTPUT_CHARS = 50_000;
 const SPINNER_MS = 80;
@@ -119,18 +118,10 @@ export function createCommandPane(
   line.add(input);
 
   const view = new BoxRenderable(renderer, {
-    ...panelStyle(theme),
+    ...wireStyle(theme, 'AWS CLI on Floci'),
     gap: 1,
     flexShrink: 0,
   });
-  view.add(
-    new TextRenderable(renderer, {
-      content: `${symbols.icons.terminal} AWS CLI on Floci`,
-      fg: theme.text,
-      attributes: TextAttributes.BOLD,
-      flexShrink: 0,
-    }),
-  );
   view.add(scroll);
   view.add(menu.view);
   view.add(line);
@@ -284,12 +275,10 @@ export function createCommandPane(
     },
     focus() {
       view.borderColor = theme.accent;
-      view.backgroundColor = theme.element;
       input.focus();
     },
     blur() {
       view.borderColor = theme.border;
-      view.backgroundColor = theme.panel;
       input.blur();
     },
     close() {

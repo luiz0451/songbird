@@ -1,10 +1,10 @@
 import {
-  bold,
   BoxRenderable,
   fg,
   MarkdownRenderable,
   StyledText,
   SyntaxStyle,
+  TextAttributes,
   TextRenderable,
   type CliRenderer,
   type KeyEvent,
@@ -57,9 +57,10 @@ export type KeyHint = readonly [key: string, action: string];
 
 export function keyBar(theme: Theme, hints: readonly KeyHint[]): StyledText {
   return new StyledText(
-    hints.flatMap(([key, action]) => [
+    hints.flatMap(([key, action], index) => [
+      fg(theme.border)(index ? ` ${theme.symbols.between} ` : ''),
       fg(theme.text)(key),
-      fg(theme.muted)(` ${action}  `),
+      fg(theme.muted)(` ${action}`),
     ]),
   );
 }
@@ -77,11 +78,10 @@ export interface Layout {
 
 /**
  * The header, the footer with the keys, and room for the rest between them.
- * With no title the header only has the status.
  */
 export function createLayout(
   {renderer, theme}: Ui,
-  title: readonly TextChunk[] | undefined,
+  title: string,
   hints: readonly KeyHint[],
 ): Layout {
   const status = new TextRenderable(renderer, {flexShrink: 0});
@@ -92,9 +92,10 @@ export function createLayout(
   });
   header.add(
     new TextRenderable(renderer, {
-      content: new StyledText(
-        title ? [bold(fg(theme.accent)('songbird')), ...title] : [],
-      ),
+      flexShrink: 0,
+      content: title,
+      fg: theme.text,
+      attributes: TextAttributes.BOLD,
     }),
   );
   header.add(status);
@@ -127,12 +128,11 @@ export function createLayout(
   };
 }
 
-/** Room in the middle of the screen, no wider than what is easy to read. */
+/** Room on the margin of the header, no wider than what is easy to read. */
 export function createColumn({renderer}: Ui, maxWidth: number): BoxRenderable {
   return new BoxRenderable(renderer, {
     width: '100%',
     maxWidth,
-    alignSelf: 'center',
     flexGrow: 1,
     flexShrink: 1,
     minHeight: 0,

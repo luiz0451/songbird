@@ -49,22 +49,20 @@ export function createSelectList(
   let selected = 0;
 
   const mark = () => {
-    for (const [index, line] of lines.entries()) {
+    for (const index of lines.keys()) {
       const isChosen = canChoose && index === selected;
       const marker = markers[index];
       const text = texts[index];
       const content = contents[index] ?? [];
-      line.backgroundColor = isChosen ? theme.accent : 'transparent';
       if (marker) {
         marker.content = new StyledText([
-          fg(theme.onBadge)(isChosen ? ` ${theme.symbols.prompt}` : ' '),
+          fg(theme.accent)(isChosen ? theme.symbols.prompt : ' '),
         ]);
       }
       if (text) {
         text.content = new StyledText(
-          // One color on the bar: the others would not be readable there.
           isChosen
-            ? content.map(chunk => ({...chunk, fg: theme.onBadge}))
+            ? content.map(chunk => ({...chunk, fg: theme.accent}))
             : [...content],
         );
       }
@@ -101,7 +99,7 @@ export function createSelectList(
           flexDirection: 'row',
           flexShrink: 0,
         });
-        const marker = new TextRenderable(renderer, {width: 3, flexShrink: 0});
+        const marker = new TextRenderable(renderer, {width: 2, flexShrink: 0});
         line.add(marker);
         const text = new TextRenderable(renderer, {
           flexGrow: 1,

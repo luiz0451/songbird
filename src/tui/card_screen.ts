@@ -1,4 +1,4 @@
-import {bold, BoxRenderable, fg, ScrollBoxRenderable} from '@opentui/core';
+import {BoxRenderable, fg, ScrollBoxRenderable} from '@opentui/core';
 import type {Flashcard} from '../content/content.ts';
 import {
   createColumn,
@@ -9,7 +9,7 @@ import {
   type Screen,
   type Ui,
 } from './screen.ts';
-import {panelStyle, scrollStyle} from './theme.ts';
+import {scrollStyle, wireStyle} from './theme.ts';
 
 export interface CardOptions {
   cards: readonly Flashcard[];
@@ -24,7 +24,7 @@ export function createCardScreen(
   const {renderer, theme} = ui;
   let index = 0;
   let isTurned = false;
-  const layout = createLayout(ui, [bold(fg(theme.text)('  Flashcards'))], []);
+  const layout = createLayout(ui, 'Flashcards', []);
   const scroll = new ScrollBoxRenderable(renderer, {
     flexGrow: 1,
     flexShrink: 1,
@@ -33,15 +33,17 @@ export function createCardScreen(
   });
   const front = createMarkdown(ui, '');
   const face = new BoxRenderable(renderer, {
-    ...panelStyle(theme),
+    ...wireStyle(theme, 'Front'),
     borderColor: theme.accent,
+    paddingY: 1,
     flexShrink: 0,
   });
   face.add(front);
   const answer = createMarkdown(ui, '');
   const back = new BoxRenderable(renderer, {
-    ...panelStyle(theme),
+    ...wireStyle(theme, 'Back'),
     borderColor: theme.right,
+    paddingTop: 1,
     flexShrink: 0,
   });
   back.add(answer);

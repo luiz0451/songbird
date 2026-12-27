@@ -16,7 +16,7 @@ import {
   type Screen,
   type Ui,
 } from './screen.ts';
-import {areaStyle} from './theme.ts';
+import {wireStyle} from './theme.ts';
 
 const BAR = 20;
 
@@ -33,14 +33,10 @@ export function createResultScreen(
 ): Screen {
   const {renderer, theme} = ui;
   const {done, left} = theme.symbols.progress;
-  const layout = createLayout(
-    ui,
-    [bold(fg(theme.text)(`  ${title}`))],
-    [
-      ['enter', 'see the answers'],
-      ['esc', 'home'],
-    ],
-  );
+  const layout = createLayout(ui, title, [
+    ['enter', 'see the answers'],
+    ['esc', 'home'],
+  ]);
   const width = Math.max(
     ...grade.domains.map(({domain}) => DOMAINS[domain].name.length),
   );
@@ -53,7 +49,10 @@ export function createResultScreen(
       fg(theme.text)(`  ${score.right}/${score.total}\n`),
     ];
   };
-  const area = new BoxRenderable(renderer, areaStyle(theme));
+  const area = new BoxRenderable(renderer, {
+    ...wireStyle(theme, 'Result'),
+    paddingTop: 1,
+  });
   area.add(
     new TextRenderable(renderer, {
       content: new StyledText([

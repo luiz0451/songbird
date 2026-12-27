@@ -4,7 +4,6 @@ import {
   fg,
   ScrollBoxRenderable,
   StyledText,
-  TextAttributes,
   TextRenderable,
   type CliRenderer,
   type TextChunk,
@@ -12,7 +11,7 @@ import {
 import {shortArn, type Link, type Resource} from '../infra/infra.ts';
 import {drawDiagram} from './diagram.ts';
 import {describe} from './resource_views.ts';
-import {areaStyle, scrollStyle, type Role, type Theme} from './theme.ts';
+import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
 import type {Symbols} from './symbols.ts';
 
 const LINKS: Record<Link['kind'], {role: Role; head: 'pass' | 'stop'}> = {
@@ -59,19 +58,10 @@ function createPane(
   });
   scroll.add(text);
   const view = new BoxRenderable(renderer, {
-    ...areaStyle(theme),
-    gap: 1,
+    ...wireStyle(theme, title),
     flexGrow: 2,
     flexBasis: 0,
   });
-  view.add(
-    new TextRenderable(renderer, {
-      content: title,
-      fg: theme.text,
-      attributes: TextAttributes.BOLD,
-      flexShrink: 0,
-    }),
-  );
   view.add(scroll);
 
   let shown: readonly Resource[] = [];
@@ -154,7 +144,7 @@ export function createTreePane(renderer: CliRenderer, theme: Theme): InfraPane {
   return createPane(
     renderer,
     theme,
-    `${symbols.icons.account} Your account, live`,
+    'Your account, live',
     (infra, fresh, width) => {
       const byArn = new Map(infra.map(item => [item.arn, item]));
       const drawInside = (
@@ -184,7 +174,7 @@ export function createDiagramPane(
   return createPane(
     renderer,
     theme,
-    `${theme.symbols.icons.diagram} Diagram of your account, live`,
+    'Diagram of your account, live',
     (infra, fresh, width) =>
       drawDiagram(infra, width, fresh, theme.symbols).flatMap(line => [
         ...line.map(({text, role}) => fg(theme[role])(text)),

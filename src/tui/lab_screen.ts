@@ -22,7 +22,7 @@ import {
   type Ui,
 } from './screen.ts';
 import type {Symbols} from './symbols.ts';
-import {areaStyle, badge, scrollStyle, type Role, type Theme} from './theme.ts';
+import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
 
 const LAB_KEYS: readonly KeyHint[] = [
   ['c', 'check'],
@@ -46,7 +46,7 @@ const diagramKeys = ({move}: Symbols): readonly KeyHint[] => [
 const RESTART: KeyHint = ['r', 'restart the lab from zero'];
 /** Below this width the checks go under the text. */
 const TWO_COLUMNS = 90;
-/** Below this height the panels lose their empty lines. */
+/** Below this height the panels lose an empty line. */
 const ROOMY = 28;
 /** The command line before its first use: the title, the start, the prompt. */
 const IDLE_ROWS = 5;
@@ -64,11 +64,11 @@ const PHASES: Record<LabState['phase'], readonly [Role, string]> = {
   failed: ['wrong', 'Error'],
 };
 
-function statusBadge(theme: Theme, state: LabState): TextChunk {
+function statusOf(theme: Theme, state: LabState): TextChunk {
   const [role, label] = isSolved(state)
     ? (['right', 'Solved'] as const)
     : PHASES[state.phase];
-  return badge(theme, role, label);
+  return bold(fg(theme[role])(label));
 }
 
 function checkList(
@@ -77,21 +77,16 @@ function checkList(
   {results}: LabState,
 ): StyledText {
   const {symbols} = theme;
-  const passed = results.filter(Boolean).length;
-  const chunks = [
-    bold(fg(theme.text)('Checks ')),
-    fg(theme.right)(symbols.progress.done.repeat(passed * 2)),
-    fg(theme.muted)(symbols.progress.left.repeat((checks.length - passed) * 2)),
-    fg(theme.muted)(` ${passed}/${checks.length}\n`),
-  ];
+  const chunks: TextChunk[] = [];
   for (const [index, {name}] of checks.entries()) {
+    if (index) chunks.push(fg(theme.text)('\n'));
     const result = results[index];
     if (result === undefined) {
-      chunks.push(fg(theme.muted)(`\n${symbols.pending} ${name}`));
+      chunks.push(fg(theme.muted)(`${symbols.pending} ${name}`));
     } else if (result) {
-      chunks.push(fg(theme.right)(`\n${symbols.pass} `), fg(theme.text)(name));
+      chunks.push(fg(theme.right)(`${symbols.pass} `), fg(theme.text)(name));
     } else {
-      chunks.push(bold(fg(theme.wrong)(`\n${symbols.fail} ${name}`)));
+      chunks.push(bold(fg(theme.wrong)(`${symbols.fail} ${name}`)));
     }
   }
   return new StyledText(chunks);
@@ -130,11 +125,7 @@ export function createLabScreen(
   /** The command line grows the first time and stays, with its output. */
   let wasUsed = false;
 
-  const layout = createLayout(
-    ui,
-    [fg(theme.muted)(`  ${lab.id}  `), bold(fg(theme.text)(lab.title))],
-    LAB_KEYS,
-  );
+  const layout = createLayout(ui, lab.title, LAB_KEYS);
   const noticeTitle = new TextRenderable(renderer, {});
   const noticeText = createMarkdown(ui, '');
   const notice = new BoxRenderable(renderer, {visible: false, gap: 1});
@@ -150,10 +141,12 @@ export function createLabScreen(
   text.add(notice);
   text.add(createMarkdown(ui, lab.brief));
 
-  const checks = new TextRenderable(renderer, {
-    fg: theme.text,
+  const checks = new TextRenderable(renderer, {fg: theme.text});
+  const checksArea = new BoxRenderable(renderer, {
+    ...wireStyle(theme),
     flexShrink: 0,
   });
+  checksArea.add(checks);
   const pane = createCommandPane(renderer, theme, env, lab.startCommand);
   const main = new BoxRenderable(renderer, {
     flexGrow: 1,
@@ -166,13 +159,8 @@ export function createLabScreen(
   main.add(pane.view);
 
   const tree = createTreePane(renderer, theme);
-  tree.view.paddingX = 0;
-  tree.view.paddingY = 0;
-  const side = new BoxRenderable(renderer, {
-    ...areaStyle(theme),
-    flexShrink: 0,
-  });
-  side.add(checks);
+  const side = new BoxRenderable(renderer, {flexShrink: 0});
+  side.add(checksArea);
   side.add(tree.view);
 
   const body = new BoxRenderable(renderer, {
@@ -190,24 +178,26 @@ export function createLabScreen(
   const noticeFor = (state: LabState): Notice | undefined => {
     if (state.phase === 'failed') {
       return {
-        title: badge(theme, 'wrong', 'Error'),
+        title: bold(fg(theme.wrong)('Error')),
         text: describeError(state.error),
       };
     }
     if (isSolved(state)) {
       return {
-        title: badge(theme, 'right', `${theme.symbols.pass} You got it`),
+        title: bold(fg(theme.right)('You got it')),
         text: `${lab.lesson}\n\n${lab.docUrl}`,
       };
     }
     return hintShown
-      ? {title: badge(theme, 'value', 'Hint'), text: lab.hint}
+      ? {title: bold(fg(theme.value)('Hint')), text: lab.hint}
       : undefined;
   };
 
   const draw = () => {
     const {state} = session;
-    layout.setStatus(statusBadge(theme, state));
+    layout.setStatus(statusOf(theme, state));
+    const passed = state.results.filter(Boolean).length;
+    checksArea.title = ` Checks ${passed}/${lab.checks.length} `;
     checks.content = checkList(theme, lab.checks, state);
     const message = noticeFor(state);
     notice.visible = message !== undefined;
@@ -227,19 +217,16 @@ export function createLabScreen(
     side.width = narrow
       ? '100%'
       : Math.min(Math.max(Math.round(width * 0.36), 36), 56);
-    side.paddingY = space;
     side.gap = narrow ? 0 : 1;
-    tree.view.gap = space;
     tree.view.flexGrow = narrow ? 0 : 1;
     tree.view.flexBasis = narrow ? 'auto' : 0;
     tree.view.height = narrow ? Math.floor(height / 4) : 'auto';
     // No room for both: the command line covers the account while it is in use.
     tree.view.visible = !(narrow && typing);
     pane.view.visible = !narrow || typing;
-    pane.view.paddingY = space;
     pane.view.gap = space;
     pane.view.height =
-      typing || wasUsed ? Math.floor(height * 0.45) : IDLE_ROWS + space * 4;
+      typing || wasUsed ? Math.floor(height * 0.45) : IDLE_ROWS + space;
   };
 
   const showDiagram = (visible: boolean) => {

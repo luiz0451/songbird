@@ -1,35 +1,30 @@
 import {
   ASCIIFontRenderable,
-  bold,
   BoxRenderable,
   fg,
+  TextRenderable,
   type TextChunk,
 } from '@opentui/core';
-import {
-  createColumn,
-  createLayout,
-  createMarkdown,
-  type Screen,
-  type Ui,
-} from './screen.ts';
+import {drawPixels} from './pixels.ts';
+import {createColumn, createLayout, type Screen, type Ui} from './screen.ts';
 import {createSelectList} from './select_list.ts';
-import {areaStyle} from './theme.ts';
+import {FRAME_MS, SCENE_HEIGHT, sceneColors, wireScene} from './wire_scene.ts';
 
-const WIDTH = 75;
-const WIDE = 110;
-/** Below this width there is only the list. */
-const TWO_COLUMNS = 108;
-/** Fixed, so that the screen does not jump from one row to the next. */
-const ABOUT_ROWS = 14;
+const WIDTH = 60;
 /** Rows that the title and the rest of the screen need besides the list. */
-const TITLE_ROOM = 10;
+const TITLE_ROOM = 11;
+const SUBTITLE = 'your hands-on practice for AWS certifications';
+/** With the subtitle. */
+const TITLE_HEIGHT = 3;
+/** What the scene needs besides the title, which goes between its poles. */
+const SCENE_ROOM = SCENE_HEIGHT / 2 - TITLE_HEIGHT;
+/** The margins of the screen, on both sides. */
+const MARGINS = 4;
 
 export interface HomeEntry {
   group: string;
   title: string;
   detail: readonly TextChunk[];
-  /** What it is, for who has not opened it yet. */
-  about: string;
   /** Undefined when there is nothing to open yet. */
   open?: () => void;
 }
@@ -45,31 +40,23 @@ export interface HomeOptions {
 export function createHomeScreen(ui: Ui, options: HomeOptions): Screen {
   const {renderer, theme} = ui;
   const {entries} = options;
-  const layout = createLayout(
-    ui,
-    theme.symbols.hasBlocks
-      ? undefined
-      : [fg(theme.muted)('  AWS SAA-C03 practice')],
-    [
-      [theme.symbols.choose, 'choose'],
-      ['enter', 'open'],
-      ['q', 'quit'],
-    ],
-  );
+  const layout = createLayout(ui, theme.symbols.hasBlocks ? '' : 'songbird', [
+    [theme.symbols.choose, 'choose'],
+    ['enter', 'open'],
+    ['q', 'quit'],
+  ]);
   layout.setStatus(...options.status);
   const list = createSelectList(ui);
   const logo = new BoxRenderable(renderer, {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    gap: 1,
-    marginBottom: 1,
+    alignItems: 'center',
     flexShrink: 0,
   });
+  const name = new BoxRenderable(renderer, {flexDirection: 'row', gap: 1});
   for (const [text, color] of [
     ['song', theme.muted],
     ['bird', theme.text],
   ] as const) {
-    logo.add(
+    name.add(
       new ASCIIFontRenderable(renderer, {
         text,
         color,
@@ -78,26 +65,18 @@ export function createHomeScreen(ui: Ui, options: HomeOptions): Screen {
       }),
     );
   }
-  const about = createMarkdown(ui, '');
-  const side = new BoxRenderable(renderer, {
-    ...areaStyle(theme),
-    width: '38%',
-    flexShrink: 0,
-    overflow: 'hidden',
-  });
-  side.add(about);
-  const body = new BoxRenderable(renderer, {
-    flexDirection: 'row',
-    flexShrink: 1,
-    minHeight: 0,
-    gap: 2,
-  });
-  body.add(list.view);
-  body.add(side);
+  logo.add(name);
+  logo.add(new TextRenderable(renderer, {content: SUBTITLE, fg: theme.muted}));
   const center = createColumn(ui, WIDTH);
+  center.alignSelf = 'center';
   center.justifyContent = 'center';
+  const scene = new TextRenderable(renderer, {
+    flexShrink: 0,
+    visible: false,
+  });
+  center.add(scene);
   center.add(logo);
-  center.add(body);
+  center.add(list.view);
   layout.add(center);
   const width = Math.max(...entries.map(({title}) => title.length)) + 2;
   list.setRows(
@@ -105,7 +84,7 @@ export function createHomeScreen(ui: Ui, options: HomeOptions): Screen {
       heading:
         group === entries[index - 1]?.group
           ? undefined
-          : [bold(fg(theme.name)(`${index ? '\n' : ''}   ${group}`))],
+          : [fg(theme.muted)(`${index ? '\n' : ''}  ${group}`)],
       content: [
         fg(open ? theme.text : theme.muted)(title.padEnd(width)),
         ...detail,
@@ -115,31 +94,43 @@ export function createHomeScreen(ui: Ui, options: HomeOptions): Screen {
   const groups = new Set(entries.map(({group}) => group)).size;
   // Each group has its heading, and an empty line before all but the first.
   const rows = entries.length + groups * 2 - 1;
-  const arrange = () => {
-    const isWide = renderer.width >= TWO_COLUMNS;
-    side.visible = isWide;
-    center.maxWidth = isWide ? WIDE : WIDTH;
-    const height = isWide ? Math.max(rows, ABOUT_ROWS) : rows;
-    body.height = height;
-    logo.visible =
-      theme.symbols.hasBlocks && renderer.height >= height + TITLE_ROOM;
+  list.view.height = rows;
+  list.view.flexGrow = 0;
+  const colors = sceneColors(theme);
+  let timeMs = 0;
+  const drawScene = () => {
+    scene.content = drawPixels(wireScene(timeMs, WIDTH), colors);
   };
-  const describe = () => {
-    const entry = entries[list.selected];
-    about.content = entry ? `**${entry.title}**\n\n${entry.about}` : '';
+  let timer: NodeJS.Timeout | undefined;
+  const arrange = () => {
+    const {hasBlocks} = theme.symbols;
+    const spare = renderer.height - rows - TITLE_ROOM;
+    logo.visible = hasBlocks && spare >= 0;
+    scene.visible =
+      hasBlocks && spare >= SCENE_ROOM && renderer.width >= WIDTH + MARGINS;
+    // Up over the last rows of the scene, and over the gap of the column.
+    logo.marginTop = scene.visible ? -TITLE_HEIGHT - 1 : 0;
+    clearInterval(timer);
+    if (!scene.visible) return;
+    drawScene();
+    timer = setInterval(() => {
+      timeMs += FRAME_MS;
+      drawScene();
+    }, FRAME_MS);
   };
   arrange();
   list.select(options.selected);
-  describe();
   return {
     view: layout.view,
     keys: layout.keys,
     onResize: arrange,
+    close() {
+      clearInterval(timer);
+    },
     onKey(key) {
       if (key.name === 'up' || key.name === 'down') {
         list.move(key.name === 'up' ? -1 : 1);
         options.onSelect(list.selected);
-        describe();
       } else if (key.name === 'return') {
         entries[list.selected]?.open?.();
       } else {

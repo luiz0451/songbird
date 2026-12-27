@@ -1,4 +1,5 @@
 import {
+  bold,
   fg,
   StyledText,
   TextRenderable,
@@ -6,7 +7,7 @@ import {
   type TextChunk,
 } from '@opentui/core';
 import type {Completion} from './complete.ts';
-import {badge, type Theme} from './theme.ts';
+import type {Theme} from './theme.ts';
 
 const PAGE = 12;
 
@@ -49,7 +50,7 @@ export function createOptionMenu(
       return [
         fg(theme.name)(separator),
         start + index === chosen
-          ? badge(theme, 'accent', cell)
+          ? bold(fg(theme.accent)(`[${cell}]`))
           : fg(theme.name)(` ${cell} `),
       ];
     });

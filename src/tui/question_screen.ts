@@ -2,6 +2,7 @@ import {
   bold,
   BoxRenderable,
   fg,
+  StyledText,
   TextRenderable,
   type TextChunk,
 } from '@opentui/core';
@@ -20,7 +21,6 @@ import {
   type Ui,
 } from './screen.ts';
 import {createSelectList} from './select_list.ts';
-import {badge} from './theme.ts';
 
 const SECOND_MS = 1000;
 
@@ -60,7 +60,7 @@ export function createQuestionScreen(
   const isExam = mode.kind === 'exam';
   let isRevealed = mode.kind === 'review';
 
-  const layout = createLayout(ui, [bold(fg(theme.text)(`  ${title}`))], []);
+  const layout = createLayout(ui, title, []);
   const question = createMarkdown(ui, '');
   const asks = new TextRenderable(renderer, {fg: theme.muted});
   const above = new BoxRenderable(renderer, {gap: 1, flexShrink: 0});
@@ -97,7 +97,7 @@ export function createQuestionScreen(
         : ' ';
     return [
       bold(fg(theme[role])(`${mark} ${letter}`)),
-      fg(theme[role])(text),
+      fg(role === 'muted' ? theme.text : theme[role])(text),
       ...(isChosen ? [fg(theme.muted)('  your answer')] : []),
       fg(theme.muted)(`\n${option.why}\n`),
     ];
@@ -140,25 +140,23 @@ export function createQuestionScreen(
     ];
     if (mode.kind === 'exam') {
       const left = mode.endsAt.getTime() - mode.now().getTime();
-      chunks.push(badge(theme, 'accent', clock(left)));
-    } else if (isRevealed) {
-      const {question: item, chosen} = quiz.current;
-      chunks.push(
-        isRight(item, chosen)
-          ? badge(theme, 'right', 'Right')
-          : badge(theme, 'wrong', 'Wrong'),
-      );
+      chunks.push(bold(fg(theme.accent)(clock(left))));
     }
     layout.setStatus(...chunks);
   };
 
   const draw = () => {
-    const {question: item} = quiz.current;
+    const {question: item, chosen} = quiz.current;
     question.content = item.text;
     const count = correctCount(item);
     asks.visible = count > 1 || isRevealed;
     asks.content = isRevealed
-      ? DOMAINS[item.domain].name
+      ? new StyledText([
+          isRight(item, chosen)
+            ? bold(fg(theme.right)('Right'))
+            : bold(fg(theme.wrong)('Wrong')),
+          fg(theme.muted)(`  ${DOMAINS[item.domain].name}`),
+        ])
       : `Choose ${count}. Space marks an option.`;
     list.setRows(
       item.options.map((_, index) => ({content: optionRow(index)})),

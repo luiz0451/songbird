@@ -2,17 +2,14 @@ import {
   bold,
   BoxRenderable,
   fg,
-  RGBA,
   StyledText,
   TextRenderable,
   type TextChunk,
 } from '@opentui/core';
 import {keyBar, type KeyHint, type Ui} from './screen.ts';
-import {areaStyle} from './theme.ts';
+import {frameOf} from './symbols.ts';
 
 const WIDTH = 60;
-/** Darkens the screen behind, without hiding it. */
-const SHADE = RGBA.fromInts(0, 0, 0, 150);
 const ABOVE_ALL = 100;
 
 export interface DialogOptions {
@@ -36,11 +33,14 @@ export function createDialog(
     alignItems: 'center',
     justifyContent: 'center',
     paddingX: 2,
-    backgroundColor: SHADE,
   });
   const panel = new BoxRenderable(renderer, {
-    ...areaStyle(theme),
-    backgroundColor: theme.element,
+    backgroundColor: theme.background,
+    border: true,
+    borderColor: theme.border,
+    customBorderChars: frameOf(theme.symbols),
+    paddingX: 2,
+    paddingY: 1,
     width: '100%',
     maxWidth: WIDTH,
     gap: 1,

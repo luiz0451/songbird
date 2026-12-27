@@ -21,10 +21,7 @@ export interface Symbols {
     | 'instance'
     | 'file'
     | 'missing'
-    | 'everything'
-    | 'terminal'
-    | 'account'
-    | 'diagram',
+    | 'everything',
     string
   >;
   frames: Record<'plain' | 'bucket' | 'queue' | 'subnet' | 'missing', Frame>;
@@ -43,11 +40,14 @@ export interface Symbols {
   move: string;
   choose: string;
   turn: string;
+  /** Between two keys of the footer. */
+  between: string;
   progress: {done: string; left: string};
   message: {there: string; none: string};
   heads: {pass: string; stop: string};
   branch: {next: string; last: string};
-  bar: string;
+  /** The line that separates areas. */
+  wire: string;
   /** Block characters: the scroll bar and the big title. */
   hasBlocks: boolean;
 }
@@ -67,9 +67,6 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       file: '\uf016',
       missing: '\uf059',
       everything: '\uf069',
-      terminal: '\uf120',
-      account: '\uf0c2',
-      diagram: '\uf0e8',
     },
     frames: {
       plain: {top: ['╭', '─', '╮'], bottom: ['╰', '─', '╯'], side: '│'},
@@ -93,11 +90,12 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
     move: '↑ ↓ ← →',
     choose: '↑ ↓',
     turn: '← →',
+    between: '·',
     progress: {done: '━', left: '┄'},
     message: {there: '▮', none: '▯'},
     heads: {pass: '▶', stop: '✕'},
     branch: {next: '├─', last: '└─'},
-    bar: '┃',
+    wire: '─',
     hasBlocks: true,
   },
   ascii: {
@@ -111,9 +109,6 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       file: '-',
       missing: '?',
       everything: '*',
-      terminal: '$',
-      account: '~',
-      diagram: '#',
     },
     frames: {
       plain: {top: ['+', '-', '+'], bottom: ['+', '-', '+'], side: '|'},
@@ -135,29 +130,47 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
     move: 'arrows',
     choose: 'up/down',
     turn: 'left/right',
+    between: '|',
     progress: {done: '=', left: '.'},
     message: {there: '#', none: '.'},
     heads: {pass: '>', stop: 'x'},
     branch: {next: '|-', last: '`-'},
-    bar: '|',
+    wire: '-',
     // OpenTUI has no other way to draw them.
     hasBlocks: false,
   },
 };
 
-/** The left side of a panel. OpenTUI asks for the whole frame. */
-export function barOf({bar}: Symbols): BorderCharacters {
+/** Only the wire of an area is drawn. OpenTUI asks for the whole frame. */
+export function wireOf({wire}: Symbols): BorderCharacters {
   return {
-    topLeft: bar,
-    topRight: ' ',
-    bottomLeft: bar,
-    bottomRight: ' ',
-    horizontal: ' ',
-    vertical: bar,
-    topT: ' ',
-    bottomT: ' ',
-    leftT: bar,
+    topLeft: wire,
+    topRight: wire,
+    bottomLeft: wire,
+    bottomRight: wire,
+    horizontal: wire,
+    vertical: ' ',
+    topT: wire,
+    bottomT: wire,
+    leftT: ' ',
     rightT: ' ',
-    cross: ' ',
+    cross: wire,
+  };
+}
+
+export function frameOf({frames}: Symbols): BorderCharacters {
+  const {top, bottom, side} = frames.plain;
+  return {
+    topLeft: top[0],
+    topRight: top[2],
+    bottomLeft: bottom[0],
+    bottomRight: bottom[2],
+    horizontal: top[1],
+    vertical: side,
+    topT: top[1],
+    bottomT: bottom[1],
+    leftT: side,
+    rightT: side,
+    cross: side,
   };
 }

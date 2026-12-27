@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {RGBA} from '@opentui/core';
-import {contrast, READABLE} from './contrast.ts';
+import {contrast, lightness, READABLE} from './contrast.ts';
 import {terminalTheme, themeFor, type Role, type Theme} from './theme.ts';
 
 const ROLES: readonly Role[] = [
@@ -16,14 +16,9 @@ const ROLES: readonly Role[] = [
 ];
 
 function unreadable(theme: Theme): string[] {
-  return ROLES.flatMap(role => [
-    ...(['background', 'panel', 'element'] as const)
-      .filter(area => contrast(theme[role], theme[area]) < READABLE)
-      .map(area => `${role} on ${area}`),
-    ...(contrast(theme.onBadge, theme[role]) < READABLE
-      ? [`badge ${role}`]
-      : []),
-  ]);
+  return ROLES.filter(
+    role => contrast(theme[role], theme.background) < READABLE,
+  );
 }
 
 /** What terminals answer: from black to white. */
@@ -44,7 +39,7 @@ for (const mode of ['dark', 'light'] as const) {
   });
 }
 
-test('the terminal theme keeps the colors that are readable', () => {
+test('the terminal theme takes the hues of the terminal, at one lightness', () => {
   const theme = terminalTheme(
     {
       defaultBackground: '#282a36',
@@ -54,8 +49,12 @@ test('the terminal theme keeps the colors that are readable', () => {
     'nerd',
   );
   assert.ok(theme);
-  assert.deepEqual(theme.accent.toInts(), [241, 250, 140, 255]);
-  assert.deepEqual(theme.background.toInts(), [40, 42, 54, 255]);
+  const {accent, info, name, value, right, wrong} = theme;
+  const levels = [accent, info, name, value, right, wrong].map(lightness);
+  assert.ok(Math.max(...levels) - Math.min(...levels) < 0.02);
+  assert.ok(wrong.r > wrong.g && wrong.r > wrong.b);
+  assert.ok(right.g > right.r && right.g > right.b);
+  assert.deepEqual(theme.text.toInts(), [248, 248, 242, 255]);
   assert.deepEqual(unreadable(theme), []);
 });
 
@@ -74,6 +73,22 @@ test('the terminal theme corrects the colors that are not', () => {
     );
     assert.ok(theme);
     assert.deepEqual(unreadable(theme), []);
+  }
+});
+
+test('the terminal draws its own background', () => {
+  const theme = terminalTheme(
+    {
+      defaultBackground: '#282a36',
+      defaultForeground: '#f8f8f2',
+      palette: DRACULA,
+    },
+    'nerd',
+  );
+  for (const {background} of [theme, themeFor('light', 'nerd')].filter(
+    item => item !== undefined,
+  )) {
+    assert.equal(background.intent, 'default');
   }
 });
 
