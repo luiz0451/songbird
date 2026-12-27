@@ -11,6 +11,7 @@ import {IAM_3} from './iam_3.ts';
 import {JOIN_ACCESS} from './join_access.ts';
 import {JOIN_APPLICATION} from './join_application.ts';
 import {JOIN_DATA} from './join_data.ts';
+import {JOIN_OPERATIONS} from './join_operations.ts';
 import {KMS_1} from './kms_1.ts';
 import type {Lab} from './lab.ts';
 import {LAMBDA_1} from './lambda_1.ts';
@@ -57,4 +58,5 @@ export const LABS: readonly Lab[] = [
   JOIN_ACCESS,
   JOIN_DATA,
   JOIN_APPLICATION,
+  JOIN_OPERATIONS,
 ];
