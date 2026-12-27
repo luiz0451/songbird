@@ -1525,7 +1525,7 @@ A connection only makes the path possible. The route table of **each side** has 
 
 **Where it goes wrong**
 
-The peering connection was accepted, and there is no route. Or there is a route on one side only. The lab is this one.`,
+Someone asks for the peering connection, and nobody accepts it. Or it is active, and only one side has a route. The lab starts at the request.`,
     sources: [
       {
         url: 'https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html',
@@ -1550,6 +1550,263 @@ The peering connection was accepted, and there is no route. Or there is a route 
       'direct-connect-encryption',
       'client-or-site-vpn',
       'vpn-as-backup',
+    ],
+  },
+  {
+    id: 'streams-and-data-lake',
+    tasks: ['3.5'],
+    title: 'Streams and data lakes',
+    note: `**The system**
+
+The shop wants to know what customers do. Each click is a small record, and there are thousands per second.
+
+\`\`\`
+clicks --> Kinesis Data Streams --+--> application: popular now
+                                  |
+                                  +--> Data Firehose --> S3 (data lake)
+                                                          |
+                                         Glue: catalog, and CSV to Parquet
+                                                          |
+                                         Athena: SQL --> Quick Sight: charts
+\`\`\`
+
+A **data lake** is a bucket with the data of the whole company, and a catalog that says what is in it.
+
+**Collect**
+
+| Need | Use |
+|---|---|
+| Several applications read, in real time, and can read again | Amazon Kinesis Data Streams |
+| Only deliver to S3, Redshift or OpenSearch, with no code | Amazon Data Firehose |
+| An application that already uses Apache Kafka | Amazon MSK |
+| Calculate over the stream, such as an average by minute | Amazon Managed Service for Apache Flink |
+
+A provisioned stream is made of **shards**. Each one takes 1 MB per second in and gives 2 MB per second out. Records stay for 24 hours by default, and for up to 365 days. In on-demand mode, AWS sets the shards.
+
+**Prepare and ask**
+
+| Need | Use |
+|---|---|
+| Discover, clean and convert data, with no servers | AWS Glue |
+| Hadoop or Spark, with control of the cluster | Amazon EMR |
+| SQL over files in S3, now and then | Amazon Athena |
+| A data warehouse, with complex and constant queries | Amazon Redshift |
+| Search in text and logs | Amazon OpenSearch Service |
+| Charts for people | Amazon Quick Sight, called QuickSight in the exam |
+| Permission by column and row | AWS Lake Formation |
+
+**Pay less in Athena**
+
+Athena charges for the data that it reads. A **columnar format**, such as Parquet, reads only the columns of the query. **Partitions**, such as by day, read only the days of the query.
+
+**Clues in the exam**
+
+- "Near real time", "load into S3", "least overhead": Firehose.
+- "Replay", "several consumers", "order": Kinesis Data Streams.
+- "Ad hoc queries", "in S3", "serverless": Athena.
+- "Convert CSV to Parquet": Glue.
+
+**Same decision, other systems**
+
+- Sensors of a factory, with an alarm in seconds: Data Streams and Flink.
+- Logs that are read once a month: Firehose, S3 and Athena.
+- Sales reports of ten years, all day long: Redshift.
+
+**Where it goes wrong**
+
+The reader stops for a weekend, and the data expires before it returns. The lab starts on that Monday.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/streams/latest/dev/introduction.html',
+        quote:
+          'You can use Amazon Kinesis Data Streams to collect and process large streams of data records in real time.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/athena/latest/ug/what-is.html',
+        quote:
+          'Amazon Athena is an interactive query service that makes it easy to analyze data directly in Amazon Simple Storage Service (Amazon S3) using standard SQL .',
+      },
+    ],
+    probe: ['many-readers-same-stream', 'query-files-with-sql'],
+    lab: 'stream-1',
+    practice: [
+      'stream-to-s3-no-code',
+      'cheaper-athena-queries',
+      'columns-hidden-by-team',
+    ],
+    cards: [
+      'shard-throughput',
+      'stream-retention',
+      'firehose-or-streams',
+      'athena-or-redshift',
+    ],
+  },
+  {
+    id: 'watch-the-bill',
+    tasks: ['4.1', '4.2', '4.3', '4.4'],
+    title: 'Budgets, Cost Explorer and cost tags',
+    note: `**The system**
+
+The other topics made each part of the shop cheaper. This one answers who spends, on what, and who is told.
+
+\`\`\`
+resources with tag project=shop, project=reports
+        |
+        v
+   the bill --+--> Cost Explorer: what happened, and why
+              +--> Budgets: tell me before the limit
+              +--> Anomaly Detection: tell me if it is strange
+              +--> Cost and Usage Reports: every line, in S3
+\`\`\`
+
+**One question for each tool**
+
+| Question | Tool |
+|---|---|
+| What did I spend, by service, account or tag? What is the forecast? | AWS Cost Explorer |
+| Will I pass the limit this month? | AWS Budgets |
+| Is there a cost that nobody expected? | AWS Cost Anomaly Detection |
+| Can I see every line, and query it with SQL? | AWS Cost and Usage Reports, with Athena |
+| Are my servers the right size? | AWS Compute Optimizer |
+| What will a new system cost? | AWS Pricing Calculator |
+| Which project pays for it? | Cost allocation tags |
+
+A cost allocation tag has two steps: put the **tag** on the resource, and **activate** it in the billing console. It does not work for the past, unless you ask for a backfill.
+
+**Where the money goes, by topic**
+
+| Waste | Repair |
+|---|---|
+| Old data in S3 Standard | Lifecycle rules, Intelligent-Tiering |
+| gp2 disks made large to get IOPS | gp3 |
+| Disks and snapshots with no owner | Delete, or Amazon Data Lifecycle Manager |
+| Steady servers at On-Demand price | Savings Plans |
+| Work that can stop, at On-Demand price | Spot |
+| Traffic to S3 and DynamoDB through a NAT gateway | Gateway endpoints, with no charge |
+| Traffic between zones or Regions | Keep together what talks a lot |
+| Downloads from S3 to the internet | CloudFront |
+
+**Clues in the exam**
+
+- "Alert when the **forecast** passes": Budgets.
+- "Stop new instances when the limit is reached": a budget action.
+- "Analyze the last 12 months": Cost Explorer.
+- "Most granular", "Athena": Cost and Usage Reports.
+
+**Same decision, other systems**
+
+- A university with a project for each teacher: tags and one budget for each.
+- A company with 20 accounts: one bill, and shared discounts.
+- A startup that forgot a large server on: Anomaly Detection.
+
+**Where it goes wrong**
+
+The warning only arrives when the money is spent, and part of the bill has no owner. The lab repairs both.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html',
+        quote:
+          'You can choose to be alerted for both actual (after accruing) and forecasted (before accruing) spends.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html',
+        quote:
+          'You must activate both types of tags separately before they can appear in Cost Explorer or on a cost allocation report.',
+      },
+    ],
+    probe: ['warn-before-overspend', 'cost-by-project'],
+    lab: 'cost-1',
+    practice: [
+      'servers-too-large',
+      'one-bill-many-accounts',
+      'most-detailed-report',
+    ],
+    cards: [
+      'budget-or-explorer',
+      'cost-tag-activation',
+      'budget-action-use',
+      'anomaly-detection-use',
+    ],
+  },
+  {
+    id: 'move-to-aws',
+    tasks: ['3.5', '4.1', '4.3'],
+    title: 'Migration to AWS',
+    note: `**The system**
+
+The first shop was in a data center. It moves to AWS while customers keep buying. Each kind of thing has its own way.
+
+\`\`\`
+data center                                    AWS
+servers     --- MGN: copies the disks -------> EC2 instances
+database    --- DMS: copy, then changes -----> Aurora
+files       --- DataSync --------------------> S3, EFS, FSx
+partners    --- SFTP: Transfer Family -------> S3
+\`\`\`
+
+**How to decide**
+
+| What moves | Use |
+|---|---|
+| Servers, as they are | AWS Application Migration Service (MGN) |
+| A database, with little downtime | AWS Database Migration Service (AWS DMS) |
+| The schema, to **another** engine | DMS Schema Conversion, or AWS Schema Conversion Tool |
+| Files, over the network, once or on a schedule | AWS DataSync |
+| Files that partners send by SFTP or FTPS | AWS Transfer Family |
+| Applications that stay, with their data in AWS | AWS Storage Gateway |
+| Too much data for the network | A device, by truck |
+
+**Same engine or another**
+
+- Oracle to Oracle, or MySQL to Aurora MySQL: only DMS, or the tools of the database.
+- Oracle to Aurora PostgreSQL: first **convert the schema**, and then DMS moves the data.
+
+**Change data capture (CDC)** keeps applying what changes in the source after the full copy. The application stops for only some minutes, on the day of the switch.
+
+**Do the calculation**
+
+100 TB over 1 Gbps, with 80% of it in use, takes about **12 days**. Over 100 Mbps, it takes about 4 months. In questions, this is where **AWS Snowball Edge** comes in. It is no longer available to new customers. The documentation of today points to DataSync, and to AWS Data Transfer Terminal, but the exam may still have it.
+
+**Clues in the exam**
+
+- "Lift and shift", "rehost": MGN.
+- "Minimal downtime", "ongoing changes": DMS with CDC.
+- "Limited bandwidth", "petabytes", "in two weeks": Snowball Edge.
+- "Partners keep using SFTP": Transfer Family.
+
+**Same decision, other systems**
+
+- A studio with 500 TB of videos and a slow connection: a device.
+- A company that copies new files every night: DataSync on a schedule.
+- An old server that nobody knows how to install again: MGN.
+
+**Where it goes wrong**
+
+The task copies what exists and stops. The orders of that day stay behind. The lab repairs the task before it runs.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html',
+        quote:
+          'AWS Database Migration Service (AWS DMS) is a cloud service that makes it possible to migrate relational databases, data warehouses, NoSQL databases, and other types of data stores.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html',
+        quote:
+          'AWS DataSync is a secure, reliable, high‐speed file transfer service that helps you quickly and easily transfer your file or object data to, from, and between AWS storage services.',
+      },
+    ],
+    probe: ['oracle-to-aurora-no-stop', 'files-over-the-network'],
+    lab: 'dms-1',
+    practice: [
+      'servers-as-they-are',
+      'partners-send-by-sftp',
+      'days-to-move-the-data',
+    ],
+    cards: [
+      'dms-full-load-cdc',
+      'schema-conversion-use',
+      'datasync-or-gateway',
+      'rehost-or-replatform',
     ],
   },
 ];

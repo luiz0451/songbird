@@ -842,4 +842,139 @@ export const FLASHCARDS: readonly Flashcard[] = [
         'Each VPN connection includes two VPN tunnels which you can simultaneously use for high availability.',
     },
   },
+  {
+    id: 'shard-throughput',
+    domain: 'performing',
+    front: 'How much does **one shard** of Kinesis Data Streams support?',
+    back: '1 MB or 1,000 records per second of writes, and 2 MB per second of reads.',
+    source: {
+      url: 'https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html',
+      quote:
+        'Each shard can support up to 5 transactions per second for reads, up to a maximum total data read rate of 2 MB per second and up to 1,000 records per second for writes, up to a maximum total data write rate of 1 MB per second (including partition keys).',
+    },
+  },
+  {
+    id: 'stream-retention',
+    domain: 'resilient',
+    front: 'For how long does a **Kinesis data stream** keep the records?',
+    back: '24 hours by default, and up to 365 days.',
+    source: {
+      url: 'https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html',
+      quote:
+        'A Kinesis data stream stores records from 24 hours by default, up to 8760 hours (365 days).',
+    },
+  },
+  {
+    id: 'firehose-or-streams',
+    domain: 'performing',
+    front: '**Data Firehose** or **Kinesis Data Streams**?',
+    back: 'Firehose to deliver to a destination with no code, after some seconds or minutes. Data Streams for your own readers, in real time, that can read again.',
+    source: {
+      url: 'https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html',
+      quote:
+        'Amazon Data Firehose buffers incoming streaming data to a certain size or for a certain period of time before delivering it to destinations.',
+    },
+  },
+  {
+    id: 'athena-or-redshift',
+    domain: 'performing',
+    front: '**Athena** or **Redshift**?',
+    back: 'Athena for SQL over files in S3, now and then. Redshift for a data warehouse with complex queries all day.',
+    source: {
+      url: 'https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html',
+      quote:
+        'Amazon Redshift is a fully managed, petabyte-scale data warehouse service in the cloud.',
+    },
+  },
+  {
+    id: 'budget-or-explorer',
+    domain: 'cost',
+    front: '**AWS Budgets** or **Cost Explorer**?',
+    back: 'Budgets warns about a limit. Cost Explorer shows and analyzes what was spent.',
+    source: {
+      url: 'https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html',
+      quote:
+        'AWS Cost Explorer is a tool that enables you to view and analyze your costs and usage.',
+    },
+  },
+  {
+    id: 'cost-tag-activation',
+    domain: 'cost',
+    front:
+      'The resources have the tag, and **Cost Explorer** does not show it. What is missing?',
+    back: 'To activate it as a cost allocation tag.',
+    source: {
+      url: 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html',
+      quote:
+        'You must activate both types of tags separately before they can appear in Cost Explorer or on a cost allocation report.',
+    },
+  },
+  {
+    id: 'budget-action-use',
+    domain: 'cost',
+    front: 'Can **AWS Budgets** do more than send a warning?',
+    back: 'Yes. A budget action can apply an IAM policy or an SCP, or stop instances.',
+    source: {
+      url: 'https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html',
+      quote:
+        'Your available actions include applying an IAM policy or a service control policy (SCP).',
+    },
+  },
+  {
+    id: 'anomaly-detection-use',
+    domain: 'cost',
+    front:
+      'You want to know about a **strange cost** with no limit to define. Which tool?',
+    back: 'AWS Cost Anomaly Detection.',
+    source: {
+      url: 'https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html',
+      quote:
+        'AWS Cost Anomaly Detection is a feature that uses machine learning models to detect and alert on anomalous spend patterns in your deployed AWS services.',
+    },
+  },
+  {
+    id: 'dms-full-load-cdc',
+    domain: 'performing',
+    front:
+      'Which type of **AWS DMS** task moves a database with almost no downtime?',
+    back: 'Full load and change data capture (CDC). It copies what exists, and keeps applying the changes.',
+    source: {
+      url: 'https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.Creating.html',
+      quote:
+        'This process is the Migrate existing data and replicate ongoing changes option in the console and is called full-load-and-cdc in the API.',
+    },
+  },
+  {
+    id: 'schema-conversion-use',
+    domain: 'performing',
+    front: 'From Oracle to Aurora PostgreSQL. What is needed **besides DMS**?',
+    back: 'To convert the schema, with DMS Schema Conversion or AWS Schema Conversion Tool.',
+    source: {
+      url: 'https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html',
+      quote:
+        'DMS Schema Conversion is a feature of AWS Database Migration Service (AWS DMS) that converts your source database schemas to a format compatible with your target database on Aurora, Amazon RDS, or Amazon Redshift.',
+    },
+  },
+  {
+    id: 'datasync-or-gateway',
+    domain: 'cost',
+    front: '**DataSync** or **Storage Gateway**?',
+    back: 'DataSync moves files. Storage Gateway lets applications in the data center keep using storage that is in AWS.',
+    source: {
+      url: 'https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html',
+      quote:
+        'Migrate data – Transfer active datasets rapidly over the network into AWS storage services.',
+    },
+  },
+  {
+    id: 'rehost-or-replatform',
+    domain: 'cost',
+    front: 'What is the difference between **rehost** and **replatform**?',
+    back: 'Rehost moves the server as it is. Replatform changes a part, such as the database to Amazon RDS, and not the application.',
+    source: {
+      url: 'https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html',
+      quote:
+        'With rehost, you can migrate a large number of machines from multiple source platforms (physical, virtual, or another cloud) to the AWS Cloud without worrying about compatibility, performance disruption, long cutover windows, or long-distance data replications.',
+    },
+  },
 ];

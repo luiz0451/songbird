@@ -85,10 +85,10 @@ tables above.
 | 12  | EC2 Auto Scaling and purchase options            | 3.2, 4.2           | yes  |
 | 13  | Load balancers and Route 53                      | 2.2, 3.4, 4.2      | yes  |
 | 14  | CloudFront and Global Accelerator                | 2.1, 3.4, 4.4      | yes  |
-| 15  | Security groups, network ACLs, WAF and Shield    | 1.2                |      |
-| 16  | GuardDuty, Macie, Inspector and Security Hub     | 1.2                |      |
-| 17  | Encryption, keys, certificates and secrets       | 1.3                |      |
-| 18  | VPN, Direct Connect, peering and Transit Gateway | 1.2, 3.4, 4.4      |      |
-| 19  | Streams and data lakes                           | 3.5                |      |
-| 20  | Budgets, Cost Explorer and cost tags             | 4.1, 4.2, 4.3, 4.4 |      |
-| 21  | Migration of servers, databases and files        | 3.5, 4.1, 4.3      |      |
+| 15  | Security groups, network ACLs, WAF and Shield    | 1.2                | yes  |
+| 16  | GuardDuty, Macie, Inspector and Security Hub     | 1.2                | yes  |
+| 17  | Encryption, keys, certificates and secrets       | 1.3                | yes  |
+| 18  | VPN, Direct Connect, peering and Transit Gateway | 1.2, 3.4, 4.4      | yes  |
+| 19  | Streams and data lakes                           | 3.5                | yes  |
+| 20  | Budgets, Cost Explorer and cost tags             | 4.1, 4.2, 4.3, 4.4 | yes  |
+| 21  | Migration of servers, databases and files        | 3.5, 4.1, 4.3      | yes  |

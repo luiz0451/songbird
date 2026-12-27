@@ -45,7 +45,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The traffic to S3 leaves the NAT gateway, and a gateway endpoint has no charge.',
       },
       {
-        text: 'Create an interface endpoint for Amazon S3 in each private subnet',
+        text: 'Create an interface endpoint for Amazon S3 in each private subnet, and allow HTTPS in the security group of the endpoints',
         isCorrect: false,
         why: 'It also avoids the NAT gateway, but it is billed. From inside the VPC the gateway endpoint does the same for free.',
       },
@@ -273,7 +273,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'This makes up to 40 users for each person, each with long-term credentials.',
       },
       {
-        text: 'Create an IAM identity provider and a set of roles in each account',
+        text: 'Create an IAM identity provider for the corporate directory in each account, and a set of roles for the employees in each one',
         isCorrect: false,
         why: 'It works, but the same configuration has to be kept in 40 accounts.',
       },
@@ -400,7 +400,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The condition key aws:RequestedRegion says where the request goes, and a policy on the root reaches every account, now and later.',
       },
       {
-        text: 'Create an IAM policy in each account that allows only the two Regions',
+        text: 'Create an IAM policy in each account that allows only the two Regions, and attach it to every user and role',
         isCorrect: false,
         why: 'This has to be repeated in every new account, and its administrators can change it.',
       },
@@ -464,7 +464,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The teams launch their resources in the shared subnets, and only the owner can change the network.',
       },
       {
-        text: 'Create a VPC in each account and peer all of them',
+        text: 'Create a VPC in each account, and peer all of them with the VPC of the network team',
         isCorrect: false,
         why: 'This makes many networks to manage, instead of one VPC for all.',
       },
@@ -496,7 +496,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Each run changes a signed token for temporary credentials, and the condition on the repository keeps others out.',
       },
       {
-        text: 'Create an IAM OIDC identity provider for GitHub, and a role that trusts the provider with no conditions',
+        text: 'Create an IAM OIDC identity provider for GitHub, and a role that trusts every token of the provider, with no condition on the repository',
         isCorrect: false,
         why: 'It removes the keys, but any repository on GitHub could assume the role.',
       },
@@ -528,7 +528,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The pool accepts the social sign-in and gives credentials that expire, limited by the policy of the role.',
       },
       {
-        text: 'Put the access keys of an IAM user in the application, with access limited to the bucket',
+        text: 'Put the access keys of an IAM user in the application, with a policy limited to the bucket and a new version of the application every month',
         isCorrect: false,
         why: 'Anyone can take the keys out of the application, and they are the same for every customer.',
       },
@@ -565,7 +565,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'An instance profile is for Amazon EC2 instances. A server in a data center has none.',
       },
       {
-        text: 'Create an Amazon Cognito user pool and a user for each server',
+        text: 'Create an Amazon Cognito user pool with a user for each server, and sign in at the start of each job',
         isCorrect: false,
         why: 'A user pool is the sign-in for the customers of an application.',
       },
@@ -607,7 +607,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The keys would still give full access. The advice is to have none.',
       },
       {
-        text: 'Share the password of the root user in AWS Secrets Manager with the administrators',
+        text: 'Keep the password of the root user in AWS Secrets Manager, and share it with the administrators who need full access',
         isCorrect: false,
         why: 'The administrators should have their own access, and not share the root user.',
       },
@@ -629,7 +629,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The directory proves who the person is, and AWS gives a temporary session of a role.',
       },
       {
-        text: 'Create an IAM user for each employee with the same password as in the directory',
+        text: 'Create an IAM user for each employee with the same password as in the directory, and a group for each department of the company',
         isCorrect: false,
         why: 'The two passwords would become different, and someone who leaves would keep the access to AWS.',
       },
@@ -671,7 +671,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The files would take minutes or hours to open.',
       },
       {
-        text: 'S3 Standard, with a lifecycle rule that moves files to S3 Standard-IA after 30 days',
+        text: 'S3 Standard, with a lifecycle rule that moves files to S3 Standard-IA after 30 days and to S3 Glacier Instant Retrieval after 90 days',
         isCorrect: false,
         why: 'A lifecycle rule looks at the age and not at the use, so popular old files would pay retrieval fees.',
       },
@@ -693,7 +693,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Each overwrite leaves an old version that is charged. This action removes them.',
       },
       {
-        text: 'Suspend versioning on the bucket',
+        text: 'Suspend versioning on the bucket, and keep the rule that expires the current versions after 30 days',
         isCorrect: false,
         why: 'It stops new versions, but the old ones stay and are still charged. The protection of the last 7 days would also be lost.',
       },
@@ -735,7 +735,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It opens at once, but costs more to keep for 7 years than an archive class.',
       },
       {
-        text: 'S3 Glacier Flexible Retrieval, with bulk retrievals',
+        text: 'S3 Glacier Flexible Retrieval, with bulk retrievals started as soon as the judge asks',
         isCorrect: false,
         why: 'Bulk retrievals are the cheapest, and take hours.',
       },
@@ -794,7 +794,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The request rate is for each prefix, so several prefixes together give the application what it needs.',
       },
       {
-        text: 'Move the objects to S3 Intelligent-Tiering',
+        text: 'Move the objects to S3 Intelligent-Tiering, in the Frequent Access tier',
         isCorrect: false,
         why: 'The class changes the cost. The request rate for each prefix stays the same.',
       },
@@ -922,7 +922,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It shows the objects as files, is made for this throughput, and writes the results back to the bucket.',
       },
       {
-        text: 'An Amazon EFS file system with the files copied from S3',
+        text: 'An Amazon EFS file system, with the files copied from S3 before each run',
         isCorrect: false,
         why: 'It is a general file system. It does not reach this throughput, and the copy is extra work.',
       },
@@ -1060,7 +1060,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Each copy would still open its own connection.',
       },
       {
-        text: 'Move the function to the subnet of the database',
+        text: 'Move the function to the same private subnet as the database',
         isCorrect: false,
         why: 'The network path is not the problem. The number of connections would be the same.',
       },
@@ -1087,7 +1087,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'They protect from the loss of a zone, and are all in the same Region.',
       },
       {
-        text: 'Copy automated snapshots to the other Region each hour',
+        text: 'Copy snapshots to the other Region each hour, and restore a cluster from the last one',
         isCorrect: false,
         why: 'Up to one hour of data could be lost, and the restore would take longer than some minutes.',
       },
@@ -1156,7 +1156,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'A local secondary index keeps the partition key of the table, and cannot be added to a table that exists.',
       },
       {
-        text: 'Put DynamoDB Accelerator in front of the table, and keep the Scan',
+        text: 'Put a DynamoDB Accelerator cluster in front of the table, and keep the Scan with the filter',
         isCorrect: false,
         why: 'A cache helps when the same read repeats. Each new Scan would still read the whole table.',
       },
@@ -1188,7 +1188,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The volume belongs to one instance, so the others would not see the session.',
       },
       {
-        text: 'Increase the minimum size of the Auto Scaling group',
+        text: 'Increase the minimum size of the Auto Scaling group, so that instances are removed less often',
         isCorrect: false,
         why: 'Fewer instances would be removed, but each one would still hold sessions that can be lost.',
       },
@@ -1274,7 +1274,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'A sorted set keeps the order at each write, so reading the top players is immediate.',
       },
       {
-        text: 'Keep the ranking in Amazon ElastiCache for Memcached',
+        text: 'Keep the scores in Amazon ElastiCache for Memcached, and sort them in the application',
         isCorrect: false,
         why: 'Memcached has no sorted structure. The application would sort the players by itself.',
       },
@@ -1306,7 +1306,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Backup and restore takes hours, which is accepted here, and between disasters only the storage is paid.',
       },
       {
-        text: 'Keep the database replicated in the second Region, with the servers turned off',
+        text: 'Keep the database replicated in the second Region all the time, with the servers created and turned off until there is a disaster',
         isCorrect: false,
         why: 'Pilot light also meets the objectives, but pays for a database that runs all the time.',
       },
@@ -1338,7 +1338,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'One plan covers all four services, with schedule, retention and copy, and no script.',
       },
       {
-        text: 'Write an AWS Lambda function that creates the snapshots of each service on a schedule',
+        text: 'Write an AWS Lambda function that creates the snapshots of each service on a schedule and copies them to the second Region',
         isCorrect: false,
         why: 'The company would write and maintain one more script.',
       },
@@ -1370,7 +1370,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It is fully functional, so it can take requests at once, and costs less than a full copy.',
       },
       {
-        text: 'Pilot light, with the data replicated and the application servers turned off',
+        text: 'Pilot light, with the data replicated to the second Region and the application servers turned off until the failover',
         isCorrect: false,
         why: 'Nothing can serve a request until the servers are started and configured.',
       },
@@ -1471,7 +1471,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The queue keeps the orders until a server has finished them, whatever the speed of the servers.',
       },
       {
-        text: 'Send the orders to an Amazon SNS topic with the servers as HTTP subscribers',
+        text: 'Send the orders to an Amazon SNS topic with the processing servers as HTTP subscribers, and turn on delivery retries',
         isCorrect: false,
         why: 'A topic pushes at once. Servers that are overloaded would still refuse the orders.',
       },
@@ -1513,7 +1513,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'A system that is down for longer than the retries would lose the message.',
       },
       {
-        text: 'Send to four Amazon SQS queues from the checkout',
+        text: 'Send to four Amazon SQS queues from the checkout, with a condition in its code for the orders above 1,000 dollars',
         isCorrect: false,
         why: 'The checkout would send four messages, and would change with each new system.',
       },
@@ -1572,7 +1572,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'A function runs for minutes, and not for days.',
       },
       {
-        text: 'An Amazon SQS queue between each step, with an application that tracks the state',
+        text: 'An Amazon SQS queue between each step, with an application that tracks the state of each refund',
         isCorrect: false,
         why: 'It works, but the team would write the state, the retries and the screen.',
       },
@@ -1631,7 +1631,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Fargate runs the containers with no instances to patch or scale.',
       },
       {
-        text: 'Amazon ECS with the Amazon EC2 launch type, in an Auto Scaling group',
+        text: 'Amazon ECS with the Amazon EC2 launch type, in an Auto Scaling group behind an Application Load Balancer',
         isCorrect: false,
         why: 'The team would still manage the instances of the cluster.',
       },
@@ -1663,7 +1663,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It is a maximum of copies at the same time. The other messages wait in the queue.',
       },
       {
-        text: 'Set a provisioned concurrency for the function',
+        text: 'Set a provisioned concurrency for the function, so that its copies are ready',
         isCorrect: false,
         why: 'It keeps copies ready to start. It does not limit how many run.',
       },
@@ -1769,7 +1769,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The first call would be as slow as before.',
       },
       {
-        text: 'Put an Amazon SQS queue in front of the function',
+        text: 'Put an Amazon SQS queue between the API and the function',
         isCorrect: false,
         why: 'The caller of an API waits for the answer, and a queue would make it wait more.',
       },
@@ -1796,7 +1796,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The traffic has no fixed time.',
       },
       {
-        text: 'A step scaling policy with an alarm for each level of CPU',
+        text: 'A step scaling policy, with one Amazon CloudWatch alarm for each level of CPU',
         isCorrect: false,
         why: 'It can work, but the company would design and maintain each alarm and step.',
       },
@@ -1860,7 +1860,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It does not say how many videos are waiting.',
       },
       {
-        text: 'Increase the visibility timeout of the queue',
+        text: 'Scale by CPU, and increase the visibility timeout of the queue',
         isCorrect: false,
         why: 'It avoids that a video is converted twice. The videos would wait as long as before.',
       },
@@ -1918,7 +1918,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The hour is known, so the instances are ready when the employees arrive.',
       },
       {
-        text: 'Increase the minimum capacity of the group to the size of the peak',
+        text: 'Increase the minimum capacity of the group to the size of the peak, at all hours',
         isCorrect: false,
         why: 'It solves the problem, and pays for the peak all day and on weekends.',
       },
@@ -1960,7 +1960,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'DNS only knows the name, and never the path.',
       },
       {
-        text: 'An Amazon EC2 instance with a proxy that reads the path',
+        text: 'An Amazon EC2 instance with a proxy that reads the path and calls each service',
         isCorrect: false,
         why: 'It works, but the company would manage the server and its failures.',
       },
@@ -1987,7 +1987,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Half of the users would see the static page when everything is fine.',
       },
       {
-        text: 'Use Amazon Route 53 latency records for both',
+        text: 'Use Amazon Route 53 latency records for the load balancer and for the static site, with a TTL of 60 seconds',
         isCorrect: false,
         why: 'The answer depends on the network, and the static page could be the fastest.',
       },
@@ -2110,7 +2110,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The files are kept close to the users, and nobody reaches the bucket directly.',
       },
       {
-        text: 'Copy the bucket to several Regions, and use Amazon Route 53 latency routing',
+        text: 'Copy the bucket to several Regions with Cross-Region Replication, and use Amazon Route 53 latency routing to send each user to the closest bucket',
         isCorrect: false,
         why: 'It makes more buckets to manage and to keep the same, and they would have to be public for the users.',
       },
@@ -2147,7 +2147,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'CloudFront serves HTTP and HTTPS, and not a game over UDP.',
       },
       {
-        text: 'Amazon Route 53 latency routing to the load balancers',
+        text: 'Amazon Route 53 latency routing to the load balancers, with health checks',
         isCorrect: false,
         why: 'The players would still cross the internet, and would keep the old address until the TTL ends.',
       },
@@ -2211,7 +2211,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The storage would cost less, but each download would add a retrieval fee.',
       },
       {
-        text: 'Copy the files to a bucket in each Region',
+        text: 'Copy the files to a bucket in each Region, with Cross-Region Replication',
         isCorrect: false,
         why: 'It adds storage and replication, and the transfer to the internet is still paid.',
       },
@@ -2275,7 +2275,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'A security group only has allow rules.',
       },
       {
-        text: 'Add a deny rule for the range to the network ACL, with the highest number',
+        text: 'Add a deny rule for the range to the network ACL of the subnet, with a higher number than the allow rules',
         isCorrect: false,
         why: 'An allow rule with a lower number would match first.',
       },
@@ -2306,7 +2306,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Its focus is floods of traffic. The filter for the content of a request is AWS WAF.',
       },
       {
-        text: 'Create a network ACL that denies the addresses of the attackers',
+        text: 'Create a network ACL that denies the addresses of the attackers, and update it from the logs of the load balancer',
         isCorrect: false,
         why: 'The addresses change, and a network ACL does not see the content of a request.',
       },
@@ -2413,9 +2413,9 @@ export const QUESTIONS: readonly Question[] = [
       },
     ],
     source: {
-      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html',
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html',
       quote:
-        'For example, after you associate a security group with an EC2 instance, it controls the inbound and outbound traffic for the instance.',
+        'When you specify a security group as the source or destination for a rule, the rule affects all instances that are associated with the security groups.',
     },
   },
   {
@@ -2471,7 +2471,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It says how the resources are configured, and not whether someone behaves in a strange way.',
       },
       {
-        text: 'Turn on AWS CloudTrail, and read the events each week',
+        text: 'Turn on AWS CloudTrail, send its events to an Amazon S3 bucket, and have the team read them each week',
         isCorrect: false,
         why: 'It records the calls, but the team would have to find the strange ones, and late.',
       },
@@ -2557,7 +2557,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'It records the history of the configuration, and evaluates each bucket against the rules.',
       },
       {
-        text: 'Turn on AWS CloudTrail, and search the events',
+        text: 'Turn on AWS CloudTrail, and search its events for changes in the buckets',
         isCorrect: false,
         why: 'It records calls. The team would have to work out the state of each bucket from them.',
       },
@@ -2621,7 +2621,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The service changes the password in the secret and in the database.',
       },
       {
-        text: 'Store the password in Parameter Store as a SecureString, and change it by hand',
+        text: 'Store the password in Parameter Store as a SecureString, read it from the application, and change it by hand every month',
         isCorrect: false,
         why: 'It leaves the file, but someone would have to change it every 30 days in two places.',
       },
@@ -2658,7 +2658,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'The encryption of a DB instance that exists cannot be turned on by a change.',
       },
       {
-        text: 'Turn on Multi-AZ, and encrypt only the standby',
+        text: 'Turn on Multi-AZ, encrypt only the standby with a KMS key, and make a failover to it',
         isCorrect: false,
         why: 'The standby has the same encryption as the primary.',
       },
@@ -2690,7 +2690,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'ACM does not renew certificates that were imported.',
       },
       {
-        text: 'Request a public certificate in AWS Certificate Manager with email validation',
+        text: 'Request a public certificate in AWS Certificate Manager with email validation, and use it in the load balancer',
         isCorrect: false,
         why: 'Someone has to approve an email for each renewal.',
       },
@@ -2850,7 +2850,7 @@ export const QUESTIONS: readonly Question[] = [
         why: 'Ranges that overlap cannot be peered, and the networks would be connected to each other.',
       },
       {
-        text: 'Connect all the customers to one AWS Transit Gateway',
+        text: 'Connect the VPC of each customer to one AWS Transit Gateway, and share the gateway with their accounts',
         isCorrect: false,
         why: 'Ranges that overlap would conflict, and each customer would be close to the network of the others.',
       },
@@ -2896,6 +2896,496 @@ export const QUESTIONS: readonly Question[] = [
       url: 'https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html',
       quote:
         'A VPC peering connection is a networking connection between two VPCs that enables you to route traffic between them using private IPv4 addresses or IPv6 addresses.',
+    },
+  },
+  {
+    id: 'many-readers-same-stream',
+    domain: 'performing',
+    text: 'A site sends thousands of clicks per second. Three applications must read all the clicks, in the order of each user, within a second. An application that failed must be able to read the last two days again.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Amazon Kinesis Data Streams, with the user as the partition key and a longer retention period',
+        isCorrect: true,
+        why: 'Each application reads the stream on its own, in order inside each shard, and can go back in time.',
+      },
+      {
+        text: 'An Amazon SQS standard queue that the three applications read, with a retention period of four days',
+        isCorrect: false,
+        why: 'A message is deleted after one application finishes it, and the order is not kept.',
+      },
+      {
+        text: 'Amazon Data Firehose that delivers to Amazon S3',
+        isCorrect: false,
+        why: 'It collects the data for some time before the delivery, and is not read by applications in a second.',
+      },
+      {
+        text: 'An Amazon SNS topic with the three applications as subscribers',
+        isCorrect: false,
+        why: 'Everyone gets the message, but nobody can go back and read two days again.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/streams/latest/dev/introduction.html',
+      quote:
+        'Records are available to consumers within a second of being written, so you can process them in real time.',
+    },
+  },
+  {
+    id: 'query-files-with-sql',
+    domain: 'performing',
+    text: 'A company keeps application logs as files in Amazon S3. Analysts run SQL queries on them a few times a month, and the questions change every time. The company does not want servers.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Query the files with Amazon Athena',
+        isCorrect: true,
+        why: 'It reads the files where they are, has no servers, and charges for each query.',
+      },
+      {
+        text: 'Load the files into a provisioned Amazon Redshift cluster',
+        isCorrect: false,
+        why: 'The company would load the data and pay for a cluster that is almost always idle.',
+      },
+      {
+        text: 'Load the files into an Amazon RDS database',
+        isCorrect: false,
+        why: 'It needs a load process and an instance that is always on.',
+      },
+      {
+        text: 'Create an Amazon EMR cluster with Spark',
+        isCorrect: false,
+        why: 'It can query the files, and the company would manage a cluster.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/athena/latest/ug/what-is.html',
+      quote:
+        'Athena SQL and Apache Spark on Amazon Athena are serverless, so there is no infrastructure to set up or manage, and you pay only for the queries you run.',
+    },
+  },
+  {
+    id: 'stream-to-s3-no-code',
+    domain: 'performing',
+    text: 'Thousands of devices send small JSON records. The company wants them in Amazon S3 within some minutes, in larger files, with a small change in each record. Nobody else reads the records.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Amazon Data Firehose, with an AWS Lambda function for the change and Amazon S3 as the destination',
+        isCorrect: true,
+        why: 'It scales by itself, joins the records in files, and delivers them.',
+      },
+      {
+        text: 'Amazon Kinesis Data Streams, with an application on Amazon EC2 that writes to Amazon S3',
+        isCorrect: false,
+        why: 'The company would write and run the application that Firehose replaces.',
+      },
+      {
+        text: 'Each device writes its records directly to Amazon S3',
+        isCorrect: false,
+        why: 'It would make millions of tiny files, with a cost for each request.',
+      },
+      {
+        text: 'An Amazon MSK cluster, with a consumer that writes to Amazon S3',
+        isCorrect: false,
+        why: 'It is more to manage, and nobody asked for Kafka.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html',
+      quote:
+        "With Amazon Data Firehose, you don't need to write applications or manage resources.",
+    },
+  },
+  {
+    id: 'cheaper-athena-queries',
+    domain: 'cost',
+    text: 'A company queries years of CSV files in Amazon S3 with Amazon Athena. Most queries ask for three columns of one day. The cost is high, because each query reads all the files.\n\nWhich combination of actions reduces the cost the **MOST**? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Convert the files to Apache Parquet with AWS Glue',
+        isCorrect: true,
+        why: 'The format is columnar, so a query reads only the three columns, and they are compressed.',
+      },
+      {
+        text: 'Partition the data by day',
+        isCorrect: true,
+        why: 'A query for one day reads only the files of that day.',
+      },
+      {
+        text: 'Move the files to S3 Glacier Flexible Retrieval',
+        isCorrect: false,
+        why: 'Athena could not read them without a restore.',
+      },
+      {
+        text: 'Split the CSV files into much smaller files',
+        isCorrect: false,
+        why: 'The same data would be read, with more requests.',
+      },
+      {
+        text: 'Turn on S3 Transfer Acceleration',
+        isCorrect: false,
+        why: 'It makes long uploads faster, and does not change what a query reads.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/athena/latest/ug/partitions.html',
+      quote:
+        'By partitioning your data, you can restrict the amount of data scanned by each query, thus improving performance and reducing cost.',
+    },
+  },
+  {
+    id: 'columns-hidden-by-team',
+    domain: 'secure',
+    text: 'A company has a data lake in Amazon S3, cataloged in AWS Glue and queried with Amazon Athena. The marketing team may query the table of customers, but must not see the columns with the document number and the salary.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Give the team permission in AWS Lake Formation for the table without these columns',
+        isCorrect: true,
+        why: 'It controls the access by column and row, in one place, for Athena and other services.',
+      },
+      {
+        text: 'Write a bucket policy that denies the columns',
+        isCorrect: false,
+        why: 'A bucket policy controls objects. It does not see the columns inside a file.',
+      },
+      {
+        text: 'Create a copy of the files without the two columns, and give the team access to this copy',
+        isCorrect: false,
+        why: 'There would be two sets of data to maintain, and to keep the same.',
+      },
+      {
+        text: 'Encrypt the two columns with a key that the team does not have',
+        isCorrect: false,
+        why: 'The company would have to change the files and every query.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html',
+      quote:
+        'Lake Formation permissions are enforced using granular controls at the column, row, and cell-levels across AWS analytics and machine learning services, including Amazon Athena, AWS Quick, Amazon Redshift Spectrum, Amazon EMR, and AWS Glue.',
+    },
+  },
+  {
+    id: 'warn-before-overspend',
+    domain: 'cost',
+    text: 'A company has a limit of 5,000 dollars a month in its AWS account. The finance team must get an email when the month is **expected** to pass the limit, before it happens.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Create a cost budget in AWS Budgets, with an alert on the forecasted cost',
+        isCorrect: true,
+        why: 'It compares the forecast of the month with the limit, and sends the email.',
+      },
+      {
+        text: 'Create a cost budget in AWS Budgets, with an alert on 100% of the actual cost',
+        isCorrect: false,
+        why: 'The email would arrive when the money is already spent.',
+      },
+      {
+        text: 'Look at AWS Cost Explorer every Friday',
+        isCorrect: false,
+        why: 'It shows the forecast, but someone has to look at it.',
+      },
+      {
+        text: 'Send the Cost and Usage Report to an Amazon S3 bucket, and calculate the forecast with a function',
+        isCorrect: false,
+        why: 'The company would build what AWS Budgets already does.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html',
+      quote:
+        'You can choose to be alerted for both actual (after accruing) and forecasted (before accruing) spends.',
+    },
+  },
+  {
+    id: 'cost-by-project',
+    domain: 'cost',
+    text: 'Several projects share one AWS account. All the resources already have a tag called `project`. The finance team opens AWS Cost Explorer, and cannot group the cost by this tag.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'Activate `project` as a cost allocation tag in the billing console',
+        isCorrect: true,
+        why: 'A tag that you create only appears in the cost tools after it is activated.',
+      },
+      {
+        text: 'Create the tags again with another name',
+        isCorrect: false,
+        why: 'A new tag would also have to be activated.',
+      },
+      {
+        text: 'Create an AWS Config rule that requires the tag',
+        isCorrect: false,
+        why: 'It finds resources with no tag, and these already have it.',
+      },
+      {
+        text: 'Create a resource group for each project in AWS Resource Groups',
+        isCorrect: false,
+        why: 'It joins resources in the console, and does not change the cost tools.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html',
+      quote:
+        'You must activate both types of tags separately before they can appear in Cost Explorer or on a cost allocation report.',
+    },
+  },
+  {
+    id: 'servers-too-large',
+    domain: 'cost',
+    text: 'A company has hundreds of Amazon EC2 instances. It believes that many are larger than they need to be, and wants a recommendation for each one, based on its real use.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Use AWS Compute Optimizer',
+        isCorrect: true,
+        why: 'It analyzes the configuration and the use of each instance, and recommends the size.',
+      },
+      {
+        text: 'Use AWS Budgets with a limit for each instance',
+        isCorrect: false,
+        why: 'It warns about cost, and does not say which size is right.',
+      },
+      {
+        text: 'Use Amazon CloudWatch, and look at the graphs of each instance',
+        isCorrect: false,
+        why: 'The data is there, but the team would analyze hundreds of instances.',
+      },
+      {
+        text: 'Buy a Compute Savings Plan for all the instances',
+        isCorrect: false,
+        why: 'The company would pay less for each hour, and still for the wrong size.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html',
+      quote:
+        'With AWS Compute Optimizer, you can analyze the configuration and utilization metrics of your AWS resources to get rightsizing recommendations and find idle resources.',
+    },
+  },
+  {
+    id: 'one-bill-many-accounts',
+    domain: 'cost',
+    text: 'A company has 15 separate AWS accounts, each one with its own bill. Some have Reserved Instances that are not fully used. The company wants one bill, and to use the discounts in all the accounts.\n\nWhich solution meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Join the accounts in an organization in AWS Organizations, with consolidated billing',
+        isCorrect: true,
+        why: 'There is one payment, the use of all the accounts is added for volume prices, and the discounts are shared, at no charge.',
+      },
+      {
+        text: 'Move all the resources to one account, and close the other accounts at the end of the month',
+        isCorrect: false,
+        why: 'It would give one bill, with a large migration, and without the separation between accounts.',
+      },
+      {
+        text: 'Create an AWS Budgets report for each account',
+        isCorrect: false,
+        why: 'It informs, and does not join bills or share discounts.',
+      },
+      {
+        text: 'Share the Reserved Instances with IAM roles',
+        isCorrect: false,
+        why: 'A role gives access to resources. It does not share a discount.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html',
+      quote:
+        'This shares the volume pricing discounts, Reserved Instance discounts, and Savings Plans.',
+    },
+  },
+  {
+    id: 'most-detailed-report',
+    domain: 'cost',
+    text: 'The finance team of a company wants the cost of each resource, hour by hour, and wants to query it with SQL together with its own data.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Deliver AWS Cost and Usage Reports to Amazon S3, and query them with Amazon Athena',
+        isCorrect: true,
+        why: 'They have the most detailed data, and Athena reads them with SQL.',
+      },
+      {
+        text: 'Export the graphs of AWS Cost Explorer each day, and load them into a database for the queries',
+        isCorrect: false,
+        why: 'They are made to explore, and do not have every line.',
+      },
+      {
+        text: 'Use the alerts of AWS Budgets',
+        isCorrect: false,
+        why: 'They say that a limit was passed, and not what each resource cost.',
+      },
+      {
+        text: 'Use AWS Pricing Calculator',
+        isCorrect: false,
+        why: 'It estimates the cost of something that does not exist yet.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/cur/latest/userguide/what-is-cur.html',
+      quote:
+        'AWS Cost and Usage Reports (AWS CUR) contains the most comprehensive set of cost and usage data available.',
+    },
+  },
+  {
+    id: 'oracle-to-aurora-no-stop',
+    domain: 'performing',
+    text: 'A company moves an Oracle database of 2 TB from its data center to Amazon Aurora PostgreSQL. The application can stop for only a few minutes.\n\nWhich combination of steps meets the requirements? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Convert the schema with DMS Schema Conversion',
+        isCorrect: true,
+        why: 'Oracle and PostgreSQL are different engines, so the tables and the code must be converted first.',
+      },
+      {
+        text: 'Run an AWS DMS task with a full load and change data capture',
+        isCorrect: true,
+        why: 'It copies the data and keeps applying the changes until the switch.',
+      },
+      {
+        text: 'Run an AWS DMS task with a full load only',
+        isCorrect: false,
+        why: 'What changes during the copy would be lost, unless the application stopped.',
+      },
+      {
+        text: 'Restore an Oracle backup into Aurora PostgreSQL',
+        isCorrect: false,
+        why: 'One engine cannot restore the backup of the other.',
+      },
+      {
+        text: 'Copy the files of the database with AWS DataSync',
+        isCorrect: false,
+        why: 'The files of Oracle do not open in PostgreSQL.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.Creating.html',
+      quote:
+        'This process is the Migrate existing data and replicate ongoing changes option in the console and is called full-load-and-cdc in the API.',
+    },
+  },
+  {
+    id: 'files-over-the-network',
+    domain: 'performing',
+    text: 'A company has 30 TB of files in an NFS share in its data center, and a connection of 1 Gbps to AWS. The files must go to Amazon EFS, with their permissions, and be verified. After that, what is new must be copied every night until the switch.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'AWS DataSync, with an agent in the data center and a scheduled task',
+        isCorrect: true,
+        why: 'It copies in parallel, verifies, keeps the permissions, and sends only what changed.',
+      },
+      {
+        text: 'A script with rsync on an Amazon EC2 instance that mounts both file systems',
+        isCorrect: false,
+        why: 'The company would write and watch the script.',
+      },
+      {
+        text: 'AWS Database Migration Service',
+        isCorrect: false,
+        why: 'It moves databases, and not files.',
+      },
+      {
+        text: 'AWS Transfer Family',
+        isCorrect: false,
+        why: 'It receives files that others send by SFTP or FTPS. It does not copy a share by itself.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html',
+      quote:
+        'Migrate data – Transfer active datasets rapidly over the network into AWS storage services.',
+    },
+  },
+  {
+    id: 'servers-as-they-are',
+    domain: 'resilient',
+    text: 'A company must leave its data center in three months. It has 80 physical and virtual servers with old applications, which cannot be changed in this time. Each one can stop only for some minutes.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use AWS Application Migration Service (MGN) to copy the servers all the time, and switch to Amazon EC2 instances',
+        isCorrect: true,
+        why: 'It copies the disks while the servers work, and converts them to run on AWS.',
+      },
+      {
+        text: 'Rewrite the applications as AWS Lambda functions',
+        isCorrect: false,
+        why: 'It is a large change, and does not fit in three months.',
+      },
+      {
+        text: 'Create new Amazon EC2 instances from Amazon Machine Images of AWS, install each application by hand, and copy the data',
+        isCorrect: false,
+        why: 'It takes a lot of work for 80 servers, with a longer stop.',
+      },
+      {
+        text: 'Use AWS DataSync to copy the disks of the servers',
+        isCorrect: false,
+        why: 'It copies files. It does not make an instance that starts.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/mgn/latest/ug/what-is-application-migration-service.html',
+      quote:
+        'MGN performs continuous block-level replication of your source servers and converts them for launch on AWS, allowing you to migrate large numbers of servers without compatibility issues or performance disruption.',
+    },
+  },
+  {
+    id: 'partners-send-by-sftp',
+    domain: 'cost',
+    text: 'Hundreds of partners send files every day by SFTP to a server of the company. The company wants the files in Amazon S3 and no server to manage. The partners cannot change their programs.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'AWS Transfer Family with an SFTP endpoint, and the bucket as the storage',
+        isCorrect: true,
+        why: 'The partners keep using SFTP, and the files become objects.',
+      },
+      {
+        text: 'An SFTP server on an Amazon EC2 instance, with a script that copies the files to Amazon S3',
+        isCorrect: false,
+        why: 'The company would still manage a server and a script.',
+      },
+      {
+        text: 'Presigned URLs of Amazon S3 for each partner',
+        isCorrect: false,
+        why: 'The partners would have to change to HTTPS.',
+      },
+      {
+        text: 'AWS DataSync with an agent at each partner',
+        isCorrect: false,
+        why: 'It would install and manage something in hundreds of companies.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html',
+      quote:
+        'AWS Transfer Family offers fully managed support for the transfer of files over SFTP, AS2, FTPS, FTP, and web browser-based transfers directly into and out of AWS storage services.',
+    },
+  },
+  {
+    id: 'days-to-move-the-data',
+    domain: 'cost',
+    text: 'A company must copy 10 TB of files from its data center to Amazon S3 in one week. Its internet connection is 1 Gbps, and can be used almost completely at night and on the weekend.\n\nWhich solution meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Copy the files over the internet connection with AWS DataSync, at the hours that are free',
+        isCorrect: true,
+        why: 'At 1 Gbps, 10 TB takes about one day, so the connection that exists is enough.',
+      },
+      {
+        text: 'Order an AWS Direct Connect connection',
+        isCorrect: false,
+        why: 'It takes weeks to be ready, and adds a monthly cost.',
+      },
+      {
+        text: 'Order a storage device, and send it by truck',
+        isCorrect: false,
+        why: 'The time to receive and return it would be longer than the copy over the network.',
+      },
+      {
+        text: 'Create an Amazon EC2 instance for each folder, and copy the files by hand over the internet connection',
+        isCorrect: false,
+        why: 'It adds servers and work, and uses the same connection.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html',
+      quote:
+        'DataSync automates both the management of data-transfer processes and the infrastructure required for high performance and secure data transfers.',
     },
   },
 ];
