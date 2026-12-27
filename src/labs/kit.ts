@@ -365,7 +365,8 @@ export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
     if (InstanceIds.length) {
       await ec2.send(new TerminateInstancesCommand({InstanceIds}));
       await waitUntilInstanceTerminated(
-        {client: ec2, minDelay: 1, maxDelay: 1, maxWaitTime: 30},
+        // Floci ends an instance only after it has started, which can be slow.
+        {client: ec2, minDelay: 1, maxDelay: 1, maxWaitTime: 90},
         {InstanceIds},
       );
     }
