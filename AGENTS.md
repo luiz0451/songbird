@@ -28,15 +28,15 @@ Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or a bundler.
 
 Create each folder when its first file exists.
 
-| Folder         | Responsibility                                                | May import         |
-| -------------- | ------------------------------------------------------------- | ------------------ |
-| `src/content/` | Questions and flashcards, data only                           | nothing            |
-| `src/study/`   | Mock exam and spaced review, pure functions                   | `content`          |
-| `src/floci/`   | Connection to the emulator and AWS clients                    | nothing            |
-| `src/labs/`    | Scenarios: brief, setup, checks and session                   | `content`, `floci` |
-| `src/storage/` | The progress file, the only thing kept on disk                | `study`            |
-| `src/infra/`   | Finds what exists in the account: one reader for each service | `floci`            |
-| `src/tui/`     | Screens and keyboard, no business rules                       | all                |
+| Folder         | Responsibility                                                | May import                  |
+| -------------- | ------------------------------------------------------------- | --------------------------- |
+| `src/content/` | Topics, questions and flashcards, data only                   | nothing                     |
+| `src/study/`   | Track, mock exam and spaced review, pure functions            | `content`                   |
+| `src/floci/`   | Connection to the emulator and AWS clients                    | nothing                     |
+| `src/labs/`    | Scenarios: brief, setup, checks and session                   | `content`, `floci`, `infra` |
+| `src/storage/` | The progress file, the only thing kept on disk                | `study`                     |
+| `src/infra/`   | Finds what exists in the account: one reader for each service | `floci`                     |
+| `src/tui/`     | Screens and keyboard, no business rules                       | all                         |
 
 No folder imports `tui`. Time, randomness and disk come in as parameters.
 
@@ -96,12 +96,18 @@ does not run them without a build. Use string unions and declared fields.
   draw a map for one lab.
 - `esc` goes back one level, `q` quits and `?` lists the keys, in every screen.
   `src/tui/app.ts` handles the last two, and `confirm` asks before a loss.
+- The interface wears the colors of the terminal and does not paint a
+  background. Plain text first: a line (`wireStyle`) only where two areas meet,
+  and no mascot or ornament outside the home screen.
 - A glyph has a name in `src/tui/symbols.ts`, for Nerd Fonts and for ASCII. Do not
   write it in a screen.
 - A link in the map is what the configuration says. Do not show it as working.
 - Write a lab with the pieces of `src/labs/kit.ts` and add it to
   `src/labs/labs.ts`. The home screen, the progress and the map come by
   themselves.
+- Floci does not route by the configuration: an instance with no route still
+  reaches the internet. Check the path of the traffic with `src/infra/path.ts`,
+  never with a request, and say in the brief that it is calculated.
 - An EC2 instance is a real container. A lab with one stops it in `teardown`.
 - Setup is repeatable and deletes only what it created.
 - The Floci console neither shows nor edits a policy embedded in a role. Check
@@ -113,7 +119,10 @@ does not run them without a build. Use string unions and declared fields.
   documentation and the exam.
 - A question goes in `src/content/questions.ts` and a card in
   `src/content/flashcards.ts`. Nothing else changes.
-- The id of a lab, question or card never changes: the progress is kept under it.
+- A topic goes in `src/content/topics.ts`. It starts from the whole system, says
+  how to decide, and names two questions to try first, a lab, more questions and
+  cards. The home screen shows one topic at a time, the first with a step to do.
+- The id of a topic, lab, question or card never changes: the progress is kept under it.
 - Original questions, with a link and a literal quote of the AWS documentation.
 - Do not copy questions from the exam, courses or third-party mock exams.
 
