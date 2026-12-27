@@ -9,6 +9,7 @@ const AWS = createAws('200000000001');
 function labWith(checks: Check[], setup = async () => {}): Lab {
   return {
     id: 'x',
+    domain: 'secure',
     title: '',
     brief: '',
     startCommand: '',

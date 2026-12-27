@@ -1,3 +1,4 @@
+import type {Domain} from '../content/content.ts';
 import type {Aws} from '../floci/aws.ts';
 
 export interface Check {
@@ -7,7 +8,9 @@ export interface Check {
 
 /** A broken scenario that the person repairs and the checks verify. */
 export interface Lab {
+  /** Never changes: the progress of the person is kept under it. */
   id: string;
+  domain: Domain;
   title: string;
   /** Markdown shown while the person works. */
   brief: string;
@@ -20,4 +23,6 @@ export interface Lab {
   checks: readonly Check[];
   /** Repeatable. Replaces only what the lab itself created. */
   setup(aws: Aws): Promise<void>;
+  /** Stops what would keep using the computer after the program ends. */
+  teardown?(aws: Aws): Promise<void>;
 }

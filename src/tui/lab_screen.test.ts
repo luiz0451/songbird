@@ -17,6 +17,7 @@ async function open(
 ) {
   const lab: Lab = {
     id: 'lab-1',
+    domain: 'secure',
     title: 'Title',
     brief: 'Fix the **permission**.',
     startCommand: '',
