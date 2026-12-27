@@ -161,4 +161,168 @@ export const QUESTIONS: readonly Question[] = [
         "Instances in subnets that aren't associated with these route tables use the public service endpoint, not the gateway endpoint.",
     },
   },
+  {
+    id: 'partner-reads-bucket',
+    domain: 'secure',
+    text: 'A company hires a software vendor to analyze log files in an Amazon S3 bucket. The vendor runs its service in its own AWS account and serves many other customers from it. The company must not share long-term credentials, and no other customer of the vendor may reach the logs through the vendor.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Create an IAM role that trusts the account of the vendor and requires an external ID',
+        isCorrect: true,
+        why: 'The vendor gets temporary credentials, and the external ID ties each request to the customer it is made for.',
+      },
+      {
+        text: 'Create an IAM role that trusts the account of the vendor, and keep its ARN secret',
+        isCorrect: false,
+        why: 'An ARN can be learned or guessed. Another customer could give it to the vendor and get your logs.',
+      },
+      {
+        text: 'Create an IAM user for the vendor and rotate its access keys each month',
+        isCorrect: false,
+        why: 'Access keys are long-term credentials, even when they are rotated.',
+      },
+      {
+        text: 'Create an IAM role that any AWS account can assume and requires an external ID',
+        isCorrect: false,
+        why: 'An external ID is not a secret. Without the account of the vendor in the trust policy, whoever learns the ID gets in.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+      quote:
+        'The primary function of the external ID is to address and prevent The confused deputy problem.',
+    },
+  },
+  {
+    id: 'cross-account-both-sides',
+    domain: 'secure',
+    text: 'A company has a development account and a production account. A role in the production account has a trust policy that names the development account as principal. A developer in the development account tries to assume the role and gets **AccessDenied**. No service control policy denies the action.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'In the development account, allow the developer to call `sts:AssumeRole` on the ARN of the role',
+        isCorrect: true,
+        why: 'Trusting the account is the yes of one side. The account of the developer must also allow the call.',
+      },
+      {
+        text: 'In the production account, add `sts:AssumeRole` to the permissions policy of the role',
+        isCorrect: false,
+        why: 'That policy says what the role can do after someone assumes it. It does not decide who can.',
+      },
+      {
+        text: 'In the production account, create an IAM user for the developer',
+        isCorrect: false,
+        why: 'It avoids the role and adds long-term credentials to manage, instead of repairing the access.',
+      },
+      {
+        text: 'Create a VPC peering connection between the two accounts',
+        isCorrect: false,
+        why: 'Peering connects networks. Assuming a role is a request to AWS STS, and what is missing is a permission.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html',
+      quote:
+        'The request is allowed only if both evaluations return a decision of Allow.',
+    },
+  },
+  {
+    id: 'copy-between-accounts',
+    domain: 'secure',
+    text: 'An application in account A runs with an IAM role. It must copy objects from a bucket in account A to a bucket in account B, with one request for each object. The application must keep its current permissions while it writes to account B.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Add a bucket policy in account B that allows the role to write, and allow the same action in the policy of the role',
+        isCorrect: true,
+        why: 'With a resource-based policy the application keeps working as its own role, so one request can read from A and write to B.',
+      },
+      {
+        text: 'Create a role in account B that can write to its bucket, and have the application assume it before each copy',
+        isCorrect: false,
+        why: 'The application would give up its own permissions while it uses that role, and lose the access to the bucket in account A.',
+      },
+      {
+        text: 'Add a bucket policy in account B that allows the role to write, and change nothing in account A',
+        isCorrect: false,
+        why: 'Between accounts, the policy of the role must also allow the write.',
+      },
+      {
+        text: 'Allow the write in the policy of the role, and change nothing in account B',
+        isCorrect: false,
+        why: 'Account A cannot give itself access to a bucket of account B.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html',
+      quote:
+        'the principal still works in the trusted account and does not have to give up their permissions to receive the role permissions.',
+    },
+  },
+  {
+    id: 'employees-many-accounts',
+    domain: 'secure',
+    text: 'A company has 40 AWS accounts in AWS Organizations. Its employees already sign in to an external identity provider. They need access to several of the accounts, with different permissions in each one, and the company wants to manage this access in one place.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Connect the identity provider to AWS IAM Identity Center and assign permission sets to groups in each account',
+        isCorrect: true,
+        why: 'People, accounts and permissions meet in one place, with temporary credentials and the sign-in that the employees already have.',
+      },
+      {
+        text: 'Create an IAM user for each employee in each account',
+        isCorrect: false,
+        why: 'This makes up to 40 users for each person, each with long-term credentials.',
+      },
+      {
+        text: 'Create an IAM identity provider and a set of roles in each account',
+        isCorrect: false,
+        why: 'It works, but the same configuration has to be kept in 40 accounts.',
+      },
+      {
+        text: 'Create an Amazon Cognito user pool and add the employees to it',
+        isCorrect: false,
+        why: 'A user pool is the sign-in of the customers of an application. It does not manage access to AWS accounts.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html',
+      quote:
+        'For centralized access management, we recommend that you use AWS IAM Identity Center (IAM Identity Center) to manage access to your accounts and permissions within those accounts.',
+    },
+  },
+  {
+    id: 'replace-vendor-access-keys',
+    domain: 'secure',
+    text: 'A security review finds that a monitoring vendor signs in to the AWS account of a company with the access keys of an IAM user. The vendor monitors many companies from its own AWS account. The company must remove the long-term credentials and keep the monitoring.\n\nWhich combination of steps meets the requirements? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Create an IAM role with the permissions that the vendor needs, and a trust policy with the account of the vendor and an external ID',
+        isCorrect: true,
+        why: 'The vendor assumes the role from its own account and receives temporary credentials.',
+      },
+      {
+        text: 'Give the ARN of the role to the vendor, and delete the IAM user when the vendor uses the role',
+        isCorrect: true,
+        why: 'The vendor needs the ARN to assume the role. The long-term credentials only go away with the access keys.',
+      },
+      {
+        text: 'Store the access keys in AWS Secrets Manager and share the secret with the vendor',
+        isCorrect: false,
+        why: 'The keys would be better kept, but they would still be long-term credentials in use by the vendor.',
+      },
+      {
+        text: 'Require multi-factor authentication (MFA) for the IAM user',
+        isCorrect: false,
+        why: 'It protects the user, but the access keys remain, and an automated service cannot type a code.',
+      },
+      {
+        text: 'Add the IAM user to a group with the ReadOnlyAccess managed policy',
+        isCorrect: false,
+        why: 'This changes what the user can do. The long-term credentials stay the same.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+      quote: 'Instead, use an IAM role and its temporary security credentials.',
+    },
+  },
 ];

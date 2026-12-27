@@ -85,4 +85,95 @@ A gateway endpoint serves only the route tables you select. The others keep usin
       'gateway-endpoint-route-tables',
     ],
   },
+  {
+    id: 'cross-account-access',
+    tasks: ['1.1'],
+    title: 'Access from another account',
+    note: `**The system**
+
+The same online shop. Now a partner analyzes its sales. The partner works from its own AWS account, and has other customers there.
+
+\`\`\`
+partner account                 shop account
+
+report collector                partner-reports (role)
+  policy: may call   -------->    trust policy: who gets in
+  sts:AssumeRole                  permissions policy: what it can do
+      ^                                    |
+      |                                    v
+      +---- temporary credentials     sales (S3)
+\`\`\`
+
+An account is a wall. Nothing crosses it until **both sides** say yes: the account that asks, and the account that has the resource.
+
+**The two policies of a role**
+
+| | Trust policy | Permissions policy |
+|---|---|---|
+| Answers | Who can assume the role | What the role can do |
+| Names | A principal | Actions and resources |
+| Typical mistake | The wrong account, or no condition | More than what is needed |
+
+**How to decide**
+
+Start from who is asking.
+
+| Who | Use |
+|---|---|
+| Your code on Amazon EC2 or AWS Lambda | A role on the instance or function |
+| Someone in another account of yours | A role that trusts that account |
+| A third party with other customers | The same, with an **external ID** |
+| Employees, in many accounts | IAM Identity Center |
+| The customers of your application | Amazon Cognito |
+
+When the resource has a policy of its own, such as a bucket or a queue, you can also name the other account there. The caller then keeps its own permissions. With a role, it gives them up while it uses the role.
+
+**Why an external ID**
+
+The partner uses one account for all its customers. Someone else hires the same partner and gives it the ARN of **your** role. The partner has permission to assume it, and would read your sales for them. AWS calls this the **confused deputy** problem.
+
+The partner creates one ID for each customer and sends it in every request. Your trust policy compares it. It is not a password: it only says for whom the partner is working.
+
+**Clues in the exam**
+
+- "Third party", "vendor", "auditor": a role with an external ID.
+- "Without sharing long-term credentials": a role, not an IAM user.
+- "Copy between accounts" with one identity: a bucket policy.
+- "Corporate directory" and "many accounts": IAM Identity Center.
+
+**Same decision, other systems**
+
+- A pipeline in a tools account that deploys to production: a role in production that trusts the tools account.
+- An audit account that reads the logs of all the others: a role in each account, or one bucket whose policy accepts the log service.
+- A cost tool that you subscribe to: a role with an external ID and read access.
+
+**Where it goes wrong**
+
+The trust policy names the wrong account, or names the right one and has no condition. The first fails at once. The second works, and nothing warns you. That is the lab.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+        quote:
+          'anyone who wants to assume the role must be a principal in the role and must include the correct external ID.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html',
+        quote:
+          'Use a role as a proxy when you want to access resources in another account that do not support resource-based policies.',
+      },
+    ],
+    probe: ['partner-reads-bucket', 'cross-account-both-sides'],
+    lab: 'iam-2',
+    practice: [
+      'copy-between-accounts',
+      'employees-many-accounts',
+      'replace-vendor-access-keys',
+    ],
+    cards: [
+      'external-id-purpose',
+      'external-id-not-secret',
+      'cross-account-two-policies',
+      'assumed-role-permissions',
+    ],
+  },
 ];

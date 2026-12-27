@@ -59,4 +59,49 @@ export const FLASHCARDS: readonly Flashcard[] = [
         "Instances in subnets that aren't associated with these route tables use the public service endpoint, not the gateway endpoint.",
     },
   },
+  {
+    id: 'external-id-purpose',
+    domain: 'secure',
+    front: 'When does a role need an **external ID**?',
+    back: 'When a third party assumes it from an account that it also uses for other customers. It prevents the confused deputy problem.',
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+      quote:
+        'The primary function of the external ID is to address and prevent The confused deputy problem.',
+    },
+  },
+  {
+    id: 'external-id-not-secret',
+    domain: 'secure',
+    front: 'Is an **external ID** a password?',
+    back: 'No. Anyone who can view the role can see it. The trust policy must still name the account of the third party.',
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+      quote: 'AWS does not treat the external ID as a secret.',
+    },
+  },
+  {
+    id: 'cross-account-two-policies',
+    domain: 'secure',
+    front:
+      'A role in account A calls a resource in account B. Which **two policies** must allow it?',
+    back: 'The identity-based policy of the role in A, and the resource-based policy in B. For a role in B, that second one is its trust policy.',
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html',
+      quote:
+        'The request is allowed only if both evaluations return a decision of Allow.',
+    },
+  },
+  {
+    id: 'assumed-role-permissions',
+    domain: 'secure',
+    front:
+      'What happens to your permissions while you use an **assumed role**?',
+    back: 'You give them up, and have only those of the role. With a resource-based policy you keep your own.',
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html',
+      quote:
+        'they give up their original permissions and take on the permissions assigned to the role they’ve assumed.',
+    },
+  },
 ];
