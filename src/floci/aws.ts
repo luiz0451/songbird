@@ -1,3 +1,4 @@
+import {devNull} from 'node:os';
 import {IAMClient} from '@aws-sdk/client-iam';
 import {S3Client} from '@aws-sdk/client-s3';
 import {EC2Client} from '@aws-sdk/client-ec2';
@@ -90,8 +91,8 @@ export function localAwsEnv(
     AWS_SECRET_ACCESS_KEY: SECRET,
     // Keeps the output of the CLI in the terminal instead of in `less`.
     AWS_PAGER: '',
-    AWS_CONFIG_FILE: '/dev/null',
-    AWS_SHARED_CREDENTIALS_FILE: '/dev/null',
+    AWS_CONFIG_FILE: devNull,
+    AWS_SHARED_CREDENTIALS_FILE: devNull,
     HTTPS_PROXY: NOWHERE,
     HTTP_PROXY: NOWHERE,
     NO_PROXY: '127.0.0.1,localhost',

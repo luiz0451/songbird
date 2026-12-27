@@ -1,4 +1,3 @@
-import {spawn, type ChildProcess} from 'node:child_process';
 import type {Readable} from 'node:stream';
 import {stripVTControlCharacters} from 'node:util';
 import {
@@ -18,6 +17,7 @@ import {
 import {complete} from './complete.ts';
 import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
 import {createOptionMenu} from './option_menu.ts';
+import {runCommand, stopCommand, type Command} from './shell.ts';
 import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
 
 const MAX_OUTPUT_CHARS = 50_000;
@@ -60,7 +60,8 @@ export function createCommandPane(
   const promptText = `${symbols.prompt} `;
   const history: string[] = [];
   let place = 0;
-  let running: ChildProcess | undefined;
+  let running: Command | undefined;
+  let wasStopped = false;
 
   const output = new TextRenderable(renderer, {fg: theme.text});
   const scroll = new ScrollBoxRenderable(renderer, {
@@ -152,15 +153,9 @@ export function createCommandPane(
   write('command', startCommand);
 
   const stop = () => {
-    if (!running?.pid) return;
-    try {
-      // The whole group: one command may start several programs.
-      process.kill(-running.pid);
-    } catch (error) {
-      // It ended by itself and Node has not said so yet. macOS answers EPERM.
-      const code = error instanceof Error && 'code' in error && error.code;
-      if (code !== 'ESRCH' && code !== 'EPERM') throw error;
-    }
+    if (!running) return;
+    wasStopped = true;
+    stopCommand(running);
   };
 
   const run = (command: string) => {
@@ -168,12 +163,9 @@ export function createCommandPane(
     if (!entries.at(-1)?.text.endsWith('\n')) write('text', '\n');
     write('command', command);
     write('text', '\n');
-    const child = spawn('/bin/sh', ['-c', command], {
-      env,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = runCommand(command, env);
     running = child;
+    wasStopped = false;
 
     let frame = 0;
     const spinner = setInterval(() => {
@@ -201,7 +193,8 @@ export function createCommandPane(
     });
     child.on('close', (code, signal) => {
       finish();
-      if (signal) write('value', 'stopped');
+      // Windows gives no signal, only an exit code.
+      if (signal || wasStopped) write('value', 'stopped');
       else if (code) write('wrong', `${symbols.fail} exit code ${code}`);
       // Many AWS commands that change something answer nothing.
       else if (!answered) write('right', `${symbols.pass} done`);
