@@ -1,5 +1,6 @@
 import {devNull} from 'node:os';
 import {BudgetsClient} from '@aws-sdk/client-budgets';
+import {CloudFormationClient} from '@aws-sdk/client-cloudformation';
 import {CloudFrontClient} from '@aws-sdk/client-cloudfront';
 import {DatabaseMigrationServiceClient} from '@aws-sdk/client-database-migration-service';
 import {DynamoDBClient} from '@aws-sdk/client-dynamodb';
@@ -39,6 +40,7 @@ export interface RoleSession {
 export interface Aws extends RoleSession {
   accountId: string;
   budgets: BudgetsClient;
+  cloudformation: CloudFormationClient;
   cloudfront: CloudFrontClient;
   dms: DatabaseMigrationServiceClient;
   dynamodb: DynamoDBClient;
@@ -110,6 +112,7 @@ export function createAws(accountId: string): Aws {
     ...administrator,
     accountId,
     budgets: new BudgetsClient(config),
+    cloudformation: new CloudFormationClient(config),
     cloudfront: new CloudFrontClient(config),
     dms: new DatabaseMigrationServiceClient(config),
     dynamodb: new DynamoDBClient(config),
