@@ -1,0 +1,43 @@
+# Songbird
+
+Hands-on practice for AWS certifications, in the terminal. Songbird breaks an
+infrastructure on your machine, you repair it with the AWS CLI, and it checks
+the result. The labs run on [Floci](https://floci.io), a
+local AWS emulator: no AWS account, no cost.
+
+The content today is for the Solutions Architect Associate exam (SAA-C03):
+labs, questions with a quote of the AWS documentation, and flashcards.
+
+## Run
+
+You need Docker, [Node.js](https://nodejs.org) 26.4 or later,
+[pnpm](https://pnpm.io) and the
+[AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
+
+```sh
+git clone https://github.com/luiz0451/songbird.git
+cd songbird
+pnpm install
+pnpm start
+```
+
+The icons need a [Nerd Font](https://www.nerdfonts.com). Without one, use
+`pnpm start --ascii`. Press `?` in any screen for the keys.
+
+`docker compose down` stops the emulator. Your progress stays in
+`~/.local/share/songbird/progress.json`.
+
+## Safety
+
+- Commands typed in a lab get fake credentials and a local endpoint, not the
+  AWS credentials of your machine.
+- Floci listens only on `127.0.0.1`. It has access to the Docker socket,
+  because it runs EC2 instances as containers.
+
+## Contribute
+
+`pnpm verify` runs every check, with Floci up. [AGENTS.md](AGENTS.md) has the
+architecture and how to add a lab, a question or a card.
+
+Copyright (C) 2026 luiz0451. Licensed under the [GPL](LICENSE), version 3 or
+later. Songbird is not affiliated with Amazon Web Services.
