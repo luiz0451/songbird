@@ -8,7 +8,7 @@ import {
   type CliRenderer,
   type TextChunk,
 } from '@opentui/core';
-import {shortArn, type Link, type Resource} from '../infra/infra.ts';
+import {shortArn, typeOf, type Link, type Resource} from '../infra/infra.ts';
 import {drawDiagram} from './diagram.ts';
 import {describe} from './resource_views.ts';
 import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
@@ -119,7 +119,7 @@ export function createTreePane(renderer: CliRenderer, theme: Theme): InfraPane {
     width: number,
   ): TextChunk[] => {
     const {style, summary} = describe(item, symbols);
-    const taken = `${margin}  ${item.name} ${item.kind}  `.length;
+    const taken = `${margin}  ${item.name} ${typeOf(item)}  `.length;
     return [
       fg(theme.muted)(margin),
       fg(isFresh ? theme.value : theme[style.color])(
@@ -127,7 +127,7 @@ export function createTreePane(renderer: CliRenderer, theme: Theme): InfraPane {
       ),
       bold(fg(theme.text)(item.name)),
       fg(theme.muted)(
-        ` ${item.kind}  ${fit(summary, width - taken, symbols)}\n`,
+        ` ${typeOf(item)}  ${fit(summary, width - taken, symbols)}\n`,
       ),
       ...item.links.flatMap(({kind, label, to}, index) => {
         const {role, head} = LINKS[kind];

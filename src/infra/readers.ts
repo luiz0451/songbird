@@ -15,6 +15,7 @@ import type {Aws} from '../floci/aws.ts';
 import {shortArn, type Link, type Resource} from './infra.ts';
 import {readNetwork} from './network.ts';
 import {policyLinks} from './policy.ts';
+import {SERVICE_READERS} from './services.ts';
 
 /** Finds the resources of one service. A new service is one more of these. */
 export type Reader = (aws: Aws) => Promise<Resource[]>;
@@ -123,6 +124,7 @@ const READERS: readonly Reader[] = [
   readRoles,
   readBuckets,
   readQueues,
+  ...SERVICE_READERS,
 ];
 
 /** Everything the readers know how to find in the account. */

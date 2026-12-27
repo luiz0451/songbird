@@ -129,6 +129,13 @@ const VIEWS: {
       ]),
     ],
   },
+  service: {
+    icon: 'service',
+    color: 'info',
+    frame: 'plain',
+    summary: ({facts}) => facts.join(', '),
+    body: ({facts}) => facts.map(fact => [{text: fact, role: 'muted'}]),
+  },
 };
 
 /** Where an arrow points when nothing in the account matches. */
@@ -176,6 +183,8 @@ export function describe(item: Resource, symbols: Symbols): Look {
       return look(VIEWS.subnet, item, symbols);
     case 'instance':
       return look(VIEWS.instance, item, symbols);
+    case 'service':
+      return look(VIEWS.service, item, symbols);
     default:
       return item satisfies never;
   }

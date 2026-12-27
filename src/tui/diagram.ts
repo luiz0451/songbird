@@ -1,4 +1,4 @@
-import {shortArn, type Link, type Resource} from '../infra/infra.ts';
+import {shortArn, typeOf, type Link, type Resource} from '../infra/infra.ts';
 import type {Token} from './highlight.ts';
 import {
   describe,
@@ -155,7 +155,7 @@ function connect(
       createBox(
         {
           key: item.arn,
-          title: item.kind,
+          title: typeOf(item),
           name: item.name,
           fresh: fresh.has(item.arn),
           ...describe(item, symbols),

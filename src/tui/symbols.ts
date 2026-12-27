@@ -19,6 +19,7 @@ export interface Symbols {
     | 'vpc'
     | 'subnet'
     | 'instance'
+    | 'service'
     | 'file'
     | 'missing'
     | 'everything',
@@ -64,6 +65,7 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       vpc: '\uf132',
       subnet: '\uf00a',
       instance: '\uf233',
+      service: '\uf013',
       file: '\uf016',
       missing: '\uf059',
       everything: '\uf069',
@@ -106,6 +108,7 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       vpc: '%',
       subnet: ':',
       instance: '&',
+      service: '$',
       file: '-',
       missing: '?',
       everything: '*',

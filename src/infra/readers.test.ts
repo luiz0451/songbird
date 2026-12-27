@@ -13,8 +13,10 @@ import {
 } from '@aws-sdk/client-ec2';
 import {CreateQueueCommand, SendMessageCommand} from '@aws-sdk/client-sqs';
 import {createAws} from '../floci/aws.ts';
+import {DDB_1} from '../labs/ddb_1.ts';
 import {IAM_1} from '../labs/iam_1.ts';
 import {removeVpc} from '../labs/kit.ts';
+import {typeOf} from './infra.ts';
 import {policyLinks} from './policy.ts';
 import {readInfra} from './readers.ts';
 
@@ -148,4 +150,14 @@ test('reads a policy in every shape IAM accepts', () => {
     {kind: 'deny', label: 'not s3:GetObject +2', to: 'a'},
     {kind: 'deny', label: 'not s3:GetObject +2', to: 'b'},
   ]);
+});
+
+test('finds a service that has no drawing of its own, with its facts', async () => {
+  const aws = createAws('400000000009');
+  await DDB_1.setup(aws);
+  const infra = await readInfra(aws);
+  assert.deepEqual(
+    infra.map(item => [typeOf(item), item.name, 'facts' in item && item.facts]),
+    [['table', 'orders', ['provisioned']]],
+  );
 });

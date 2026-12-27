@@ -52,6 +52,14 @@ export interface InstanceResource extends Base {
   securityGroups: readonly string[];
 }
 
+/** What needs no drawing of its own: a name and what matters about it. */
+export interface ServiceResource extends Base {
+  kind: 'service';
+  /** As the person calls it, such as `table`. */
+  type: string;
+  facts: readonly string[];
+}
+
 /** Something that exists in the account. */
 export type Resource =
   | RoleResource
@@ -59,9 +67,14 @@ export type Resource =
   | QueueResource
   | VpcResource
   | SubnetResource
-  | InstanceResource;
+  | InstanceResource
+  | ServiceResource;
 
 /** `arn:aws:s3:::reports/*` is `reports/*`. */
 export function shortArn(arn: string): string {
   return arn.startsWith('arn:') ? arn.split(':').slice(5).join(':') : arn;
+}
+
+export function typeOf(item: Resource): string {
+  return item.kind === 'service' ? item.type : item.kind;
 }
