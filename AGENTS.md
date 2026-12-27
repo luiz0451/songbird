@@ -128,6 +128,8 @@ does not run them without a build. Use string unions and declared fields.
 
 ## Git
 
-- One subject per commit, imperative, in lowercase English.
+- [Conventional Commits](https://www.conventionalcommits.org), one subject each,
+  imperative, in lowercase English: `feat(labs): add the shop labs`. The scope
+  is the folder in `src/`.
 - Add files by name. No tool signature and no session link.
 - Commit and push only when the person asks.
