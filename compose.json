@@ -7,6 +7,7 @@
       "volumes": ["/var/run/docker.sock:/var/run/docker.sock"],
       "environment": {
         "FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED": "true",
+        "FLOCI_SERVICES_ORGANIZATIONS_SCP_ENFORCEMENT_ENABLED": "true",
         "FLOCI_SERVICES_UI_BIND_ADDRESS": "127.0.0.1"
       }
     }

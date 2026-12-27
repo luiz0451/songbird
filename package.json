@@ -15,9 +15,23 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {
+    "@aws-sdk/client-auto-scaling": "^3.1197.0",
+    "@aws-sdk/client-budgets": "^3.1197.0",
+    "@aws-sdk/client-cloudfront": "^3.1197.0",
+    "@aws-sdk/client-database-migration-service": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
     "@aws-sdk/client-ec2": "^3.1197.0",
+    "@aws-sdk/client-efs": "^3.1197.0",
+    "@aws-sdk/client-eventbridge": "^3.1197.0",
     "@aws-sdk/client-iam": "^3.1197.0",
+    "@aws-sdk/client-kinesis": "^3.1197.0",
+    "@aws-sdk/client-kms": "^3.1197.0",
+    "@aws-sdk/client-lambda": "^3.1197.0",
+    "@aws-sdk/client-organizations": "^3.1197.0",
+    "@aws-sdk/client-rds": "^3.1197.0",
+    "@aws-sdk/client-route-53": "^3.1197.0",
     "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-sns": "^3.1197.0",
     "@aws-sdk/client-sqs": "^3.1197.0",
     "@aws-sdk/client-sts": "^3.1197.0",
     "@opentui/core": "^0.9.19"

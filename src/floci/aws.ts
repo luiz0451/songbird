@@ -1,7 +1,21 @@
 import {devNull} from 'node:os';
-import {IAMClient} from '@aws-sdk/client-iam';
-import {S3Client} from '@aws-sdk/client-s3';
+import {BudgetsClient} from '@aws-sdk/client-budgets';
+import {CloudFrontClient} from '@aws-sdk/client-cloudfront';
+import {DatabaseMigrationServiceClient} from '@aws-sdk/client-database-migration-service';
+import {DynamoDBClient} from '@aws-sdk/client-dynamodb';
 import {EC2Client} from '@aws-sdk/client-ec2';
+import {EFSClient} from '@aws-sdk/client-efs';
+import {EventBridgeClient} from '@aws-sdk/client-eventbridge';
+import {IAMClient} from '@aws-sdk/client-iam';
+import {KinesisClient} from '@aws-sdk/client-kinesis';
+import {KMSClient} from '@aws-sdk/client-kms';
+import {LambdaClient} from '@aws-sdk/client-lambda';
+import {OrganizationsClient} from '@aws-sdk/client-organizations';
+import {RDSClient} from '@aws-sdk/client-rds';
+import {Route53Client} from '@aws-sdk/client-route-53';
+import {AutoScalingClient} from '@aws-sdk/client-auto-scaling';
+import {SNSClient} from '@aws-sdk/client-sns';
+import {S3Client} from '@aws-sdk/client-s3';
 import {SQSClient} from '@aws-sdk/client-sqs';
 import {AssumeRoleCommand, STSClient} from '@aws-sdk/client-sts';
 
@@ -24,8 +38,22 @@ export interface RoleSession {
 
 export interface Aws extends RoleSession {
   accountId: string;
-  iam: IAMClient;
+  budgets: BudgetsClient;
+  cloudfront: CloudFrontClient;
+  dms: DatabaseMigrationServiceClient;
+  dynamodb: DynamoDBClient;
   ec2: EC2Client;
+  efs: EFSClient;
+  events: EventBridgeClient;
+  iam: IAMClient;
+  kinesis: KinesisClient;
+  kms: KMSClient;
+  lambda: LambdaClient;
+  organizations: OrganizationsClient;
+  rds: RDSClient;
+  route53: Route53Client;
+  scaling: AutoScalingClient;
+  sns: SNSClient;
   /** Assumes a role of this account. */
   as(roleName: string): Promise<RoleSession>;
 }
@@ -76,8 +104,22 @@ export function createAws(accountId: string): Aws {
   return {
     ...administrator,
     accountId,
-    iam: new IAMClient(config),
+    budgets: new BudgetsClient(config),
+    cloudfront: new CloudFrontClient(config),
+    dms: new DatabaseMigrationServiceClient(config),
+    dynamodb: new DynamoDBClient(config),
     ec2: new EC2Client(config),
+    efs: new EFSClient(config),
+    events: new EventBridgeClient(config),
+    iam: new IAMClient(config),
+    kinesis: new KinesisClient(config),
+    kms: new KMSClient(config),
+    lambda: new LambdaClient(config),
+    organizations: new OrganizationsClient(config),
+    rds: new RDSClient(config),
+    route53: new Route53Client(config),
+    scaling: new AutoScalingClient(config),
+    sns: new SNSClient(config),
     as: roleName =>
       administrator.assume(`arn:aws:iam::${accountId}:role/${roleName}`),
   };
