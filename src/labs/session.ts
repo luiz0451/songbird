@@ -8,12 +8,16 @@ export interface LabState {
   error?: unknown;
 }
 
+export function isSolved({phase, results}: LabState): boolean {
+  return phase === 'checked' && results.every(Boolean);
+}
+
 /** Runs one lab. The screen sends actions and draws the state that comes back. */
 export class LabSession {
   state: LabState;
   private busy = false;
   private prepared = false;
-  private readonly listeners: Array<(state: LabState) => void> = [];
+  private readonly listeners = new Set<(state: LabState) => void>();
   readonly lab: Lab;
   private readonly aws: Aws;
 
@@ -23,8 +27,23 @@ export class LabSession {
     this.state = {phase: 'preparing', results: this.noResults()};
   }
 
-  subscribe(listener: (state: LabState) => void): void {
-    this.listeners.push(listener);
+  /** Returns how to stop listening. */
+  subscribe(listener: (state: LabState) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Coming back to a lab finds it as the person left it. */
+  async open(): Promise<void> {
+    if (!this.prepared) await this.prepare();
+  }
+
+  /** The end of the program. The lab cannot be used after it. */
+  async close(): Promise<void> {
+    this.listeners.clear();
+    await this.lab.teardown?.(this.aws);
   }
 
   prepare(): Promise<void> {
