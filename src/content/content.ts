@@ -1,0 +1,47 @@
+/** The four domains of the SAA-C03 exam guide, with their share of the score. */
+export const DOMAINS = {
+  secure: {name: 'Design Secure Architectures', weight: 30},
+  resilient: {name: 'Design Resilient Architectures', weight: 26},
+  performing: {name: 'Design High-Performing Architectures', weight: 24},
+  cost: {name: 'Design Cost-Optimized Architectures', weight: 20},
+} as const;
+
+export type Domain = keyof typeof DOMAINS;
+
+export const DOMAIN_IDS: readonly Domain[] = [
+  'secure',
+  'resilient',
+  'performing',
+  'cost',
+];
+
+/** Where the AWS documentation says it, word for word. */
+export interface Source {
+  url: string;
+  quote: string;
+}
+
+export interface Option {
+  text: string;
+  isCorrect: boolean;
+  /** Why it is right or wrong here. Shown after the answer. */
+  why: string;
+}
+
+export interface Question {
+  /** Never changes: the progress of the person is kept under it. */
+  id: string;
+  domain: Domain;
+  text: string;
+  options: readonly Option[];
+  source: Source;
+}
+
+export interface Flashcard {
+  /** Never changes: the progress of the person is kept under it. */
+  id: string;
+  domain: Domain;
+  front: string;
+  back: string;
+  source: Source;
+}
