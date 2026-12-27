@@ -1,26 +1,106 @@
-import {
-  CreateVpcEndpointCommand,
-  DescribeRouteTablesCommand,
-  DescribeSubnetsCommand,
-} from '@aws-sdk/client-ec2';
 import {readNetwork} from '../infra/network.ts';
 import type {Destination, Via} from '../infra/path.ts';
 import {
   policyDocument,
   putFile,
-  putPrivateSubnet,
-  putPublicSubnet,
   putQueue,
   putRole,
   removeVpc,
   runInstance,
 } from './kit.ts';
 import type {Check, Lab} from './lab.ts';
+import {putStack, stackResource} from './stack.ts';
 
 const VPC = 'shop';
 const ROLE = 'shop-worker';
 const ORDERS = 'orders';
 const PHOTO = {Bucket: 'photos', Key: 'teapot.jpg', Body: 'a teapot\n'};
+
+const TEMPLATE = `# The bucket, the queue and the worker are not here, only the network.
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      # An endpoint with private DNS needs both.
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: shop}]
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      Tags: [{Key: Name, Value: public}]
+
+  # The worker lives here.
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      Tags: [{Key: Name, Value: private}]
+
+  # The way out of the public subnet.
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  InternetAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  PublicToInternet:
+    Type: AWS::EC2::Route
+    DependsOn: InternetAttachment
+    Properties:
+      RouteTableId: !Ref PublicRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRoutes
+
+  # The way out of the private subnet.
+  NatAddress:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      AllocationId: !GetAtt NatAddress.AllocationId
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  PrivateToInternet:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+  PrivateSubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      RouteTableId: !Ref PrivateRoutes
+
+  PhotosEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub com.amazonaws.\${AWS::Region}.s3
+      RouteTableIds: [!Ref PublicRoutes]
+`;
 
 /** Reads the configuration, since Floci does not route by it. */
 function expectPath(name: string, to: Destination, via: Via): Check {
@@ -50,7 +130,7 @@ Everything leaves through the NAT gateway, which charges for each gigabyte. Some
 2. Orders must reach Amazon SQS over **private addresses**, without the NAT gateway.
 3. The worker must still reach the supplier.
 
-Press **d** to see the path of each kind of traffic, and **t** to repair it. The paths are calculated from your configuration: Floci stores routes and endpoints, but does not send traffic by them. It also does not list the route that AWS adds for a gateway endpoint.`,
+Press **d** to see the path of each kind of traffic, and **t** to repair it with the AWS CLI, or **e** to repair its CloudFormation template. The paths are calculated from your configuration: Floci stores routes and endpoints, but does not send traffic by them. It also does not list the route that AWS adds for a gateway endpoint.`,
   startCommand:
     "aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[].[VpcEndpointId,ServiceName,RouteTableIds]'",
   hint: `A gateway endpoint works through route tables. Compare the one it is in with the one of the private subnet:
@@ -69,6 +149,7 @@ The SQS endpoint is a network interface with a private address. Private DNS make
 The NAT gateway stays, now only for the supplier. On the exam, "private subnet, S3, lowest cost" points to a gateway endpoint.`,
   docUrl:
     'https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html',
+  template: TEMPLATE,
   checks: [
     expectPath(
       'Photos go through the gateway endpoint',
@@ -100,28 +181,8 @@ The NAT gateway stays, now only for the supplier. On the exam, "private subnet, 
         },
       ),
     });
-    const publicSubnetId = await putPublicSubnet(aws, VPC);
-    const subnetId = await putPrivateSubnet(aws, publicSubnetId);
-    const {Subnets = []} = await aws.ec2.send(
-      new DescribeSubnetsCommand({SubnetIds: [subnetId]}),
-    );
-    const VpcId = Subnets[0]?.VpcId ?? '';
-    const {RouteTables = []} = await aws.ec2.send(
-      new DescribeRouteTablesCommand({
-        Filters: [{Name: 'vpc-id', Values: [VpcId]}],
-      }),
-    );
-    const main = RouteTables.find(({Associations = []}) =>
-      Associations.some(({Main}) => Main),
-    );
-    // The defect: only the public subnet uses the main route table.
-    await aws.ec2.send(
-      new CreateVpcEndpointCommand({
-        VpcId,
-        ServiceName: 'com.amazonaws.us-east-1.s3',
-        RouteTableIds: [main?.RouteTableId ?? ''],
-      }),
-    );
+    await putStack(aws, TEMPLATE);
+    const subnetId = await stackResource(aws, 'PrivateSubnet');
     await runInstance(aws, {name: 'worker', subnetId, roleName: ROLE});
   },
   async teardown(aws) {

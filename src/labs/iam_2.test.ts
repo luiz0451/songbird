@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-iam';
 import {createAws, type Aws} from '../floci/aws.ts';
 import {IAM_2} from './iam_2.ts';
-import {failures} from './testing.ts';
+import {deployEdited, failures} from './testing.ts';
 import {policyDocument, type Statement} from './kit.ts';
 
 const PARTNER = 'arn:aws:iam::055500001111:root';
@@ -78,4 +78,19 @@ test('fails when the role can do more than read', async () => {
     }),
   );
   assert.deepEqual(await failures(IAM_2, aws), [WRITES]);
+});
+
+test('passes when repaired in the template', async () => {
+  const aws = createAws('100000000035');
+  await IAM_2.setup(aws);
+  await deployEdited(IAM_2, aws, [
+    `              AWS: !Sub arn:aws:iam::\${AWS::AccountId}:root
+`,
+    `              AWS: ${PARTNER}
+            Condition:
+              StringEquals:
+                sts:ExternalId: customer-7431
+`,
+  ]);
+  assert.deepEqual(await failures(IAM_2, aws), []);
 });

@@ -1,11 +1,20 @@
 import type {Aws} from '../floci/aws.ts';
 import type {Lab} from './lab.ts';
+import {updateStack, type Deployment} from './stack.ts';
 
 export interface LabState {
-  phase: 'preparing' | 'ready' | 'checking' | 'checked' | 'failed';
+  phase:
+    | 'preparing'
+    | 'ready'
+    | 'deploying'
+    | 'checking'
+    | 'checked'
+    | 'failed';
   /** One for each check, in order. Undefined until the check ends. */
   results: ReadonlyArray<boolean | undefined>;
   error?: unknown;
+  /** What came of the last template the person deployed. */
+  deployment?: Deployment | {error: unknown};
 }
 
 export function isSolved({phase, results}: LabState): boolean {
@@ -15,6 +24,8 @@ export function isSolved({phase, results}: LabState): boolean {
 /** Runs one lab. The screen sends actions and draws the state that comes back. */
 export class LabSession {
   state: LabState;
+  /** As the person left it in the editor, deployed or not. */
+  template: string;
   private busy = false;
   private prepared = false;
   private readonly listeners = new Set<(state: LabState) => void>();
@@ -24,6 +35,7 @@ export class LabSession {
   constructor(lab: Lab, aws: Aws) {
     this.lab = lab;
     this.aws = aws;
+    this.template = lab.template ?? '';
     this.state = {phase: 'preparing', results: this.noResults()};
   }
 
@@ -49,10 +61,27 @@ export class LabSession {
   prepare(): Promise<void> {
     return this.run(async () => {
       this.prepared = false;
+      this.template = this.lab.template ?? '';
       this.update({phase: 'preparing', results: this.noResults()});
       await this.lab.setup(this.aws);
       this.prepared = true;
       this.update({phase: 'ready', results: this.noResults()});
+    });
+  }
+
+  /** A template that fails is a mistake of the person, not of the lab. */
+  async deploy(): Promise<void> {
+    if (!this.prepared) return;
+    await this.run(async () => {
+      const results = this.noResults();
+      this.update({phase: 'deploying', results});
+      let deployment: LabState['deployment'];
+      try {
+        deployment = await updateStack(this.aws, this.template);
+      } catch (error) {
+        deployment = {error};
+      }
+      this.update({phase: 'ready', results, deployment});
     });
   }
 

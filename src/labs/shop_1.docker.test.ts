@@ -6,13 +6,16 @@ import {createAws, type Aws} from '../floci/aws.ts';
 import {readInfra} from '../infra/readers.ts';
 import {policyDocument, queueUrl} from './kit.ts';
 import {SHOP_1} from './shop_1.ts';
-import {failures} from './testing.ts';
+import {deployEdited, failures} from './testing.ts';
 
 const BROKEN = createAws('100000000011');
 const REPAIRED = createAws('100000000012');
+const BY_TEMPLATE = createAws('100000000013');
 
 after(() =>
-  Promise.all([BROKEN, REPAIRED].map(async aws => SHOP_1.teardown?.(aws))),
+  Promise.all(
+    [BROKEN, REPAIRED, BY_TEMPLATE].map(async aws => SHOP_1.teardown?.(aws)),
+  ),
 );
 
 async function repair(aws: Aws, maxReceiveCount: number): Promise<void> {
@@ -76,6 +79,32 @@ test('passes when repaired, and setup breaks it again', async () => {
   ]);
   await SHOP_1.setup(REPAIRED);
   assert.deepEqual(await failures(SHOP_1, REPAIRED), [
+    NO_ORDERS,
+    NO_DEAD_LETTERS,
+  ]);
+});
+
+test('passes when repaired in the template', async () => {
+  await SHOP_1.setup(BY_TEMPLATE);
+  await deployEdited(
+    SHOP_1,
+    BY_TEMPLATE,
+    [
+      '      QueueName: orders\n',
+      `      QueueName: orders
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedOrders.Arn
+        maxReceiveCount: 3
+`,
+    ],
+    [
+      '!Sub arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:order',
+      '!GetAtt Orders.Arn',
+    ],
+  );
+  assert.deepEqual(await failures(SHOP_1, BY_TEMPLATE), []);
+  await SHOP_1.setup(BY_TEMPLATE);
+  assert.deepEqual(await failures(SHOP_1, BY_TEMPLATE), [
     NO_ORDERS,
     NO_DEAD_LETTERS,
   ]);

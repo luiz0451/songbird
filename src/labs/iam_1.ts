@@ -1,13 +1,13 @@
 import {DeleteObjectCommand, PutObjectCommand} from '@aws-sdk/client-s3';
 import {
   expectAccess,
-  policyDocument,
   putFile,
-  putRole,
   readFile,
+  removeRole,
   type StoredFile,
 } from './kit.ts';
 import type {Lab} from './lab.ts';
+import {putStack} from './stack.ts';
 
 const ROLE = 'report-reader';
 const REPORTS: StoredFile = {
@@ -21,6 +21,39 @@ const PAYROLL: StoredFile = {
   Body: 'name,salary\nana,9000\n',
 };
 
+const TEMPLATE = `Resources:
+  Reports:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: reports
+
+  Payroll:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: payroll
+
+  # The application acts as this role.
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: report-reader
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::\${AWS::AccountId}:root
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: read-reports
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !GetAtt Reports.Arn
+`;
+
 export const IAM_1: Lab = {
   id: 'iam-1',
   domain: 'secure',
@@ -29,7 +62,7 @@ export const IAM_1: Lab = {
 
 Fix the permission. The application may only read objects in the **reports** bucket. It must not write, delete, or read other buckets.
 
-Press **t** to use the AWS CLI.`,
+Press **t** to use the AWS CLI, or **e** to edit the CloudFormation template.`,
   startCommand:
     'aws iam get-role-policy --role-name report-reader --policy-name read-reports',
   hint: 'Compare the action in the policy with the ARN in Resource. Does the action work on the bucket or on the objects in it?',
@@ -38,6 +71,7 @@ Press **t** to use the AWS CLI.`,
 On the exam, \`s3:*\` would also clear the error, but it loses to the least-privilege option.`,
   docUrl:
     'https://docs.aws.amazon.com/AmazonS3/latest/userguide/security_iam_service-with-iam.html',
+  template: TEMPLATE,
   checks: [
     expectAccess('Reads reports/january.csv', 'allowed', async aws =>
       readFile((await aws.as(ROLE)).s3, REPORTS),
@@ -57,15 +91,9 @@ On the exam, \`s3:*\` would also clear the error, but it loses to the least-priv
     ),
   ],
   async setup(aws) {
+    await removeRole(aws, ROLE);
+    await putStack(aws, TEMPLATE);
     await putFile(aws, REPORTS);
     await putFile(aws, PAYROLL);
-    await putRole(aws, ROLE, {
-      'read-reports': policyDocument({
-        Effect: 'Allow',
-        Action: 's3:GetObject',
-        // The defect: the bucket, not the objects in it.
-        Resource: `arn:aws:s3:::${REPORTS.Bucket}`,
-      }),
-    });
   },
 };

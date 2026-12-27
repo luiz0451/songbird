@@ -1,12 +1,8 @@
 /** Pieces to write a lab with. Nothing here knows a lab. */
 import {
-  AllocateAddressCommand,
-  AssociateRouteTableCommand,
   AttachInternetGatewayCommand,
   CreateInternetGatewayCommand,
-  CreateNatGatewayCommand,
   CreateRouteCommand,
-  CreateRouteTableCommand,
   CreateSubnetCommand,
   CreateVpcCommand,
   DeleteInternetGatewayCommand,
@@ -30,7 +26,6 @@ import {
   DescribeVpcsCommand,
   DetachInternetGatewayCommand,
   DisassociateRouteTableCommand,
-  ModifyVpcAttributeCommand,
   ReleaseAddressCommand,
   ReplaceNetworkAclAssociationCommand,
   RevokeSecurityGroupIngressCommand,
@@ -425,56 +420,6 @@ export async function putPublicSubnet(
     }),
   );
   return subnetId;
-}
-
-/**
- * A subnet in the VPC of the public one, with its own route table, that goes
- * out through a NAT gateway.
- */
-export async function putPrivateSubnet(
-  {ec2}: Aws,
-  publicSubnetId: string,
-): Promise<string> {
-  const {Subnets = []} = await ec2.send(
-    new DescribeSubnetsCommand({SubnetIds: [publicSubnetId]}),
-  );
-  const VpcId = Subnets[0]?.VpcId;
-  const {Subnet} = await ec2.send(
-    new CreateSubnetCommand({
-      VpcId,
-      CidrBlock: '10.0.2.0/24',
-      ...named('subnet', 'private'),
-    }),
-  );
-  if (!Subnet?.SubnetId) throw new Error(`No private subnet in ${VpcId}`);
-  const {AllocationId} = await ec2.send(
-    new AllocateAddressCommand({Domain: 'vpc'}),
-  );
-  const {NatGateway} = await ec2.send(
-    new CreateNatGatewayCommand({SubnetId: publicSubnetId, AllocationId}),
-  );
-  const {RouteTable} = await ec2.send(
-    new CreateRouteTableCommand({VpcId, ...named('route-table', 'private')}),
-  );
-  const RouteTableId = RouteTable?.RouteTableId;
-  await ec2.send(
-    new CreateRouteCommand({
-      RouteTableId,
-      DestinationCidrBlock: '0.0.0.0/0',
-      NatGatewayId: NatGateway?.NatGatewayId,
-    }),
-  );
-  await ec2.send(
-    new AssociateRouteTableCommand({RouteTableId, SubnetId: Subnet.SubnetId}),
-  );
-  // AWS refuses the private DNS of an endpoint without both.
-  for (const attribute of [
-    {EnableDnsSupport: {Value: true}},
-    {EnableDnsHostnames: {Value: true}},
-  ]) {
-    await ec2.send(new ModifyVpcAttributeCommand({VpcId, ...attribute}));
-  }
-  return Subnet.SubnetId;
 }
 
 /**

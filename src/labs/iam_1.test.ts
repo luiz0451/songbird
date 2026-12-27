@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-iam';
 import {createAws, type Aws} from '../floci/aws.ts';
 import {IAM_1} from './iam_1.ts';
-import {failures} from './testing.ts';
+import {deployEdited, failures} from './testing.ts';
 
 // One account for each test: they run apart from each other and from the
 // account the person studies in.
@@ -57,6 +57,18 @@ test('setup undoes what the person changed', async () => {
       PolicyArn: 'arn:aws:iam::aws:policy/AmazonS3FullAccess',
     }),
   );
+  await IAM_1.setup(aws);
+  assert.deepEqual(await failures(IAM_1, aws), ['Reads reports/january.csv']);
+});
+
+test('passes when repaired in the template', async () => {
+  const aws = createAws('100000000005');
+  await IAM_1.setup(aws);
+  await deployEdited(IAM_1, aws, [
+    '!GetAtt Reports.Arn',
+    '!Sub ${Reports.Arn}/*',
+  ]);
+  assert.deepEqual(await failures(IAM_1, aws), []);
   await IAM_1.setup(aws);
   assert.deepEqual(await failures(IAM_1, aws), ['Reads reports/january.csv']);
 });

@@ -6,9 +6,11 @@ import {
   putFile,
   putRole,
   readFile,
+  removeRole,
   type StoredFile,
 } from './kit.ts';
 import type {Lab} from './lab.ts';
+import {putStack} from './stack.ts';
 
 const ROLE = 'partner-reports';
 const SALES: StoredFile = {
@@ -22,6 +24,35 @@ const PARTNER = '055500001111';
 const STRANGER = '055500002222';
 const CALLER = 'report-collector';
 const EXTERNAL_ID = 'customer-7431';
+
+const TEMPLATE = `Resources:
+  Sales:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: sales
+
+  Partner:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: partner-reports
+      # The trust policy: who can assume the role.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::\${AWS::AccountId}:root
+            Action: sts:AssumeRole
+      # The permissions policy: what the role can do.
+      Policies:
+        - PolicyName: read-sales
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub \${Sales.Arn}/*
+`;
 
 async function enterShop(
   {accountId}: Aws,
@@ -49,7 +80,7 @@ The **partner-reports** role gives read access to the **sales** bucket. The part
 2. The role must refuse the partner when the External ID is missing or is the one of another company.
 3. No other account may assume the role.
 
-Press **t** to use the AWS CLI.`,
+Press **t** to use the AWS CLI, or **e** to edit the CloudFormation template.`,
   startCommand:
     "aws iam get-role --role-name partner-reports --query 'Role.AssumeRolePolicyDocument'",
   hint: `A role has two policies. The permissions policy says what it can do, and is right. The **trust policy** says who can assume it. Which account does it name?
@@ -70,6 +101,7 @@ Access between accounts needs a yes from both sides. The partner also has a poli
 On the exam, "third party" and "access to our account" point to a role with an External ID. An IAM user with access keys loses.`,
   docUrl:
     'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html',
+  template: TEMPLATE,
   checks: [
     expectAccess('The partner reads the sales', 'allowed', async aws =>
       readFile((await enterShop(aws, PARTNER, EXTERNAL_ID)).s3, SALES),
@@ -91,15 +123,9 @@ On the exam, "third party" and "access to our account" point to a role with an E
     ),
   ],
   async setup(aws) {
+    await removeRole(aws, ROLE);
+    await putStack(aws, TEMPLATE);
     await putFile(aws, SALES);
-    // The defect: `putRole` trusts the account that the role is in.
-    await putRole(aws, ROLE, {
-      'read-sales': policyDocument({
-        Effect: 'Allow',
-        Action: 's3:GetObject',
-        Resource: `arn:aws:s3:::${SALES.Bucket}/*`,
-      }),
-    });
     for (const accountId of [PARTNER, STRANGER]) {
       await putRole(createAws(accountId), CALLER, {
         'enter-customers': policyDocument({

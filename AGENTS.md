@@ -123,6 +123,12 @@ does not run them without a build. Use string unions and declared fields.
   reaches the internet. Check the path of the traffic with `src/infra/path.ts`,
   never with a request, and say in the brief that it is calculated.
 - An EC2 instance is a real container. A lab with one stops it in `teardown`.
+- A lab about how resources connect has a `template`, in CloudFormation, with
+  the defect in it. The setup makes the stack with `putStack`, and the person
+  repairs it with the AWS CLI or in the editor (`e`). The checks accept both, and
+  a test covers each way.
+- Floci accepts a template that AWS refuses, such as one with an unknown type.
+  `updateStack` refuses only a reference to what is not in the template.
 - Setup is repeatable and deletes only what it created.
 - The Floci console neither shows nor edits a policy embedded in a role. Check
   that a repair is possible there before suggesting it.

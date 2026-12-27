@@ -20,6 +20,11 @@ export interface Lab {
   /** Markdown shown once every check passes. */
   lesson: string;
   docUrl: string;
+  /**
+   * CloudFormation, in YAML and with the defect. The setup makes a stack of it,
+   * and the person can edit it and deploy it again.
+   */
+  template?: string;
   checks: readonly Check[];
   /** Repeatable. Replaces only what the lab itself created. */
   setup(aws: Aws): Promise<void>;

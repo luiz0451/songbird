@@ -6,18 +6,18 @@ import {
 import type {Aws} from '../floci/aws.ts';
 import {
   expectAccess,
-  policyDocument,
   putFile,
   putPublicSubnet,
   putQueue,
-  putRole,
   queueUrl,
   readFile,
+  removeRole,
   removeVpc,
   runInstance,
   takeMessage,
 } from './kit.ts';
 import type {Lab} from './lab.ts';
+import {putStack} from './stack.ts';
 
 const VPC = 'shop';
 const ROLE = 'shop-web';
@@ -25,6 +25,48 @@ const ORDERS = 'orders';
 const FAILED_ORDERS = 'orders-dead';
 const CATALOG = {Bucket: 'catalog', Key: 'prices.json', Body: '{"tea": 4}\n'};
 const MAX_FAILURES = 3;
+
+const TEMPLATE = `# The network and the instance are not here: they are not the problem.
+Resources:
+  Catalog:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: catalog
+
+  Orders:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: orders
+
+  FailedOrders:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: orders-dead
+
+  # The web server acts as this role.
+  Web:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: shop-web
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::\${AWS::AccountId}:root
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: shop
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub \${Catalog.Arn}/*
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !Sub arn:aws:sqs:\${AWS::Region}:\${AWS::AccountId}:order
+`;
 
 /**
  * Plays a consumer that receives an order and never deletes it, and counts how
@@ -69,7 +111,7 @@ Two things are wrong:
 
 Keep least privilege: the web server only sends orders. One broken order is already in the queue.
 
-Press **d** to see the shop, and **t** to repair it.`,
+Press **d** to see the shop, and **t** to repair it with the AWS CLI, or **e** to repair its CloudFormation template.`,
   startCommand: `aws iam get-role-policy --role-name ${ROLE} --policy-name shop`,
   hint: `In the diagram, look for a dashed box: an arrow points at something that does not exist. For the second problem, the source queue needs a redrive policy:
 
@@ -81,6 +123,7 @@ The **redrive policy** goes on the source queue and names the dead-letter queue.
 Press **d** to see the broken order in **orders-dead**.`,
   docUrl:
     'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html',
+  template: TEMPLATE,
   checks: [
     expectAccess('The web server reads the prices', 'allowed', async aws =>
       readFile((await aws.as(ROLE)).s3, CATALOG),
@@ -111,28 +154,15 @@ Press **d** to see the broken order in **orders-dead**.`,
   ],
   async setup(aws) {
     await removeVpc(aws, VPC);
+    await removeRole(aws, ROLE);
+    await putStack(aws, TEMPLATE);
     await putFile(aws, CATALOG);
+    // Floci keeps a queue that was there before the stack, with its messages.
     await putQueue(aws, FAILED_ORDERS);
-    // The defect: nothing says where the orders that fail go.
     const QueueUrl = await putQueue(aws, ORDERS);
     await aws.sqs.send(
       new SendMessageCommand({QueueUrl, MessageBody: 'order 41, no address'}),
     );
-    await putRole(aws, ROLE, {
-      shop: policyDocument(
-        {
-          Effect: 'Allow',
-          Action: 's3:GetObject',
-          Resource: `arn:aws:s3:::${CATALOG.Bucket}/*`,
-        },
-        {
-          Effect: 'Allow',
-          Action: 'sqs:SendMessage',
-          // The defect: the queue is called "orders".
-          Resource: `arn:aws:sqs:us-east-1:${aws.accountId}:order`,
-        },
-      ),
-    });
     const subnetId = await putPublicSubnet(aws, VPC);
     await runInstance(aws, {name: 'web', subnetId, roleName: ROLE});
   },

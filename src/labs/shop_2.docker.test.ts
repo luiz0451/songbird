@@ -13,15 +13,18 @@ import {
 } from '@aws-sdk/client-ec2';
 import {createAws, type Aws} from '../floci/aws.ts';
 import {SHOP_2} from './shop_2.ts';
-import {failures} from './testing.ts';
+import {deployEdited, failures} from './testing.ts';
 
 const BROKEN = createAws('100000000021');
 const REPAIRED = createAws('100000000022');
 const OTHER_WAY = createAws('100000000023');
+const BY_TEMPLATE = createAws('100000000024');
 
 after(() =>
   Promise.all(
-    [BROKEN, REPAIRED, OTHER_WAY].map(async aws => SHOP_2.teardown?.(aws)),
+    [BROKEN, REPAIRED, OTHER_WAY, BY_TEMPLATE].map(async aws =>
+      SHOP_2.teardown?.(aws),
+    ),
   ),
 );
 
@@ -99,4 +102,24 @@ test('a second gateway endpoint is fine, and removing the NAT gateway is not', a
     new DeleteNatGatewayCommand({NatGatewayId: NatGateways[0]?.NatGatewayId}),
   );
   assert.deepEqual(await failures(SHOP_2, OTHER_WAY), [SUPPLIER]);
+});
+
+test('passes when repaired in the template', async () => {
+  await SHOP_2.setup(BY_TEMPLATE);
+  await deployEdited(SHOP_2, BY_TEMPLATE, [
+    '      RouteTableIds: [!Ref PublicRoutes]\n',
+    `      RouteTableIds: [!Ref PrivateRoutes]
+  QueueEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub com.amazonaws.\${AWS::Region}.sqs
+      SubnetIds: [!Ref PrivateSubnet]
+      PrivateDnsEnabled: true
+`,
+  ]);
+  assert.deepEqual(await failures(SHOP_2, BY_TEMPLATE), []);
+  await SHOP_2.setup(BY_TEMPLATE);
+  assert.deepEqual(await failures(SHOP_2, BY_TEMPLATE), [PHOTOS, ORDERS]);
 });
