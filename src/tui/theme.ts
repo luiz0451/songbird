@@ -7,9 +7,10 @@ import {
   type TextChunk,
   type ThemeMode,
 } from '@opentui/core';
+import {SYMBOLS, type Symbols, type SymbolSet} from './symbols.ts';
 
 /**
- * Colors by role. The background is always the one of the terminal, except in
+ * Colors by role, and the symbols. The background is always the one of the terminal, except in
  * a badge, which brings its own pair.
  */
 export interface Theme {
@@ -25,11 +26,12 @@ export interface Theme {
   wrong: RGBA;
   /** Text on a badge. */
   onBadge: RGBA;
+  symbols: Symbols;
 }
 
-export type Role = Exclude<keyof Theme, 'onBadge'>;
+export type Role = Exclude<keyof Theme, 'onBadge' | 'symbols'>;
 
-const THEMES: Record<ThemeMode, Theme> = {
+const THEMES: Record<ThemeMode, Omit<Theme, 'symbols'>> = {
   dark: {
     text: RGBA.defaultForeground(),
     muted: RGBA.fromHex('#8d95aa'),
@@ -52,15 +54,18 @@ const THEMES: Record<ThemeMode, Theme> = {
   },
 };
 
-export function themeFor(mode: ThemeMode | null): Theme {
-  return THEMES[mode ?? 'dark'];
+export function themeFor(mode: ThemeMode | null, set: SymbolSet): Theme {
+  return {...THEMES[mode ?? 'dark'], symbols: SYMBOLS[set]};
 }
 
 /** A thin scroll bar that does not touch the text. */
 export function scrollStyle(theme: Theme): Partial<ScrollBoxOptions> {
+  const hidden = theme.symbols.hasScrollbar ? {} : {visible: false};
   return {
+    horizontalScrollbarOptions: hidden,
     contentOptions: {gap: 1, paddingRight: 1},
     verticalScrollbarOptions: {
+      ...hidden,
       width: 1,
       trackOptions: {
         width: 1,

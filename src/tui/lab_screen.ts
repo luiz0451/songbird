@@ -13,7 +13,11 @@ import {
 } from '@opentui/core';
 import type {Check} from '../labs/lab.ts';
 import type {LabSession, LabState} from '../labs/session.ts';
+import {createChangeTracker} from '../infra/changes.ts';
+import type {Resource} from '../infra/infra.ts';
+import {createDiagramPane, createTreePane} from './infra_pane.ts';
 import {createCommandPane, type CommandPane} from './command_pane.ts';
+import type {Symbols} from './symbols.ts';
 import {badge, scrollStyle, type Role, type Theme} from './theme.ts';
 
 type Key = readonly [key: string, action: string];
@@ -21,25 +25,36 @@ type Key = readonly [key: string, action: string];
 const LAB_KEYS: readonly Key[] = [
   ['c', 'check'],
   ['t', 'aws cli'],
+  ['d', 'diagram'],
   ['h', 'hint'],
   ['r', 'restart'],
   ['q', 'quit'],
 ];
-const COMMAND_KEYS: readonly Key[] = [
+const commandKeys = ({previous}: Symbols): readonly Key[] => [
   ['enter', 'run'],
   ['tab', 'complete'],
-  ['↑', 'previous'],
+  [previous, 'previous'],
   ['ctrl+c', 'stop'],
   ['esc', 'back to the lab'],
 ];
+const diagramKeys = ({move}: Symbols): readonly Key[] => [
+  [move, 'move'],
+  ['esc', 'back to the lab'],
+  ['q', 'quit'],
+];
 /** Below this width the checks go under the text. */
 const TWO_COLUMNS = 90;
+
+export interface AccountView {
+  /** Undefined when Floci does not answer. */
+  update(infra: readonly Resource[] | undefined): void;
+}
 
 function keyBar(theme: Theme, keys: readonly Key[]): StyledText {
   return new StyledText(
     keys.flatMap(([key, action]) => [
       bold(fg(theme.accent)(key)),
-      fg(theme.muted)(` ${action}   `),
+      fg(theme.muted)(` ${action}  `),
     ]),
   );
 }
@@ -49,9 +64,9 @@ function isSolved({phase, results}: LabState): boolean {
 }
 
 const PHASES: Record<LabState['phase'], readonly [Role, string]> = {
-  preparing: ['value', 'Preparing…'],
+  preparing: ['value', 'Preparing'],
   ready: ['accent', 'Ready'],
-  checking: ['value', 'Checking…'],
+  checking: ['value', 'Checking'],
   checked: ['wrong', 'Not yet'],
   failed: ['wrong', 'Error'],
 };
@@ -68,18 +83,23 @@ function checkList(
   checks: readonly Check[],
   {results}: LabState,
 ): StyledText {
+  const {symbols} = theme;
   const passed = results.filter(Boolean).length;
   const chunks = [
     bold(fg(theme.text)('Checks ')),
-    fg(theme.right)('━━'.repeat(passed)),
-    fg(theme.muted)('┄┄'.repeat(checks.length - passed)),
+    fg(theme.right)(symbols.progress.done.repeat(passed * 2)),
+    fg(theme.muted)(symbols.progress.left.repeat((checks.length - passed) * 2)),
     fg(theme.muted)(` ${passed}/${checks.length}\n`),
   ];
   for (const [index, {name}] of checks.entries()) {
     const result = results[index];
-    if (result === undefined) chunks.push(fg(theme.muted)(`\n◌ ${name}`));
-    else if (result) chunks.push(fg(theme.right)('\n✔ '), fg(theme.text)(name));
-    else chunks.push(bold(fg(theme.wrong)(`\n✘ ${name}`)));
+    if (result === undefined) {
+      chunks.push(fg(theme.muted)(`\n${symbols.pending} ${name}`));
+    } else if (result) {
+      chunks.push(fg(theme.right)(`\n${symbols.pass} `), fg(theme.text)(name));
+    } else {
+      chunks.push(bold(fg(theme.wrong)(`\n${symbols.fail} ${name}`)));
+    }
   }
   return new StyledText(chunks);
 }
@@ -108,7 +128,7 @@ export function showLabScreen(
   session: LabSession,
   theme: Theme,
   {env, quit}: LabScreenOptions,
-): void {
+): AccountView {
   const {lab} = session;
   let hintShown = false;
   let pane: CommandPane | undefined;
@@ -126,7 +146,7 @@ export function showLabScreen(
   const markdown = (content: string) =>
     new MarkdownRenderable(renderer, {content, syntaxStyle, fg: theme.text});
 
-  const status = new TextRenderable(renderer, {});
+  const status = new TextRenderable(renderer, {flexShrink: 0});
   const header = new BoxRenderable(renderer, {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -184,6 +204,18 @@ export function showLabScreen(
     content: keyBar(theme, LAB_KEYS),
     flexShrink: 0,
   });
+  const tree = createTreePane(renderer, theme);
+  const diagram = createDiagramPane(renderer, theme);
+  diagram.view.visible = false;
+  const lower = new BoxRenderable(renderer, {
+    flexDirection: 'row',
+    height: '50%',
+    flexShrink: 0,
+    gap: 1,
+  });
+  lower.add(tree.view);
+  screen.add(lower);
+  screen.add(diagram.view);
   screen.add(footer);
   renderer.root.add(screen);
 
@@ -196,7 +228,7 @@ export function showLabScreen(
     }
     if (isSolved(state)) {
       return {
-        title: badge(theme, 'right', '✔ You got it'),
+        title: badge(theme, 'right', `${theme.symbols.pass} You got it`),
         text: `${lab.lesson}\n\n${lab.docUrl}`,
       };
     }
@@ -219,13 +251,34 @@ export function showLabScreen(
   };
 
   const arrange = () => {
-    body.flexDirection = renderer.width < TWO_COLUMNS ? 'column' : 'row';
+    const narrow = renderer.width < TWO_COLUMNS;
+    body.flexDirection = narrow ? 'column' : 'row';
+    body.gap = narrow ? 1 : 2;
+    // The brief comes first when everything is in one column.
+    lower.height = narrow && !typing ? '30%' : '50%';
+    // No room for both: the command line covers the account while it is in use.
+    tree.view.visible = !(narrow && typing);
+  };
+
+  const showDiagram = (visible: boolean) => {
+    diagram.view.visible = visible;
+    body.visible = !visible;
+    lower.visible = !visible;
+  };
+
+  const enterDiagram = () => {
+    showDiagram(true);
+    footer.content = keyBar(theme, diagramKeys(theme.symbols));
+    diagram.focus();
   };
 
   const enterLab = () => {
     typing = false;
+    showDiagram(false);
     footer.content = keyBar(theme, LAB_KEYS);
     pane?.blur();
+    if (pane) pane.view.visible = renderer.width >= TWO_COLUMNS;
+    arrange();
     // Arrows and page keys scroll the text.
     text.focus();
   };
@@ -233,10 +286,12 @@ export function showLabScreen(
   const enterCommands = () => {
     if (!pane) {
       pane = createCommandPane(renderer, theme, env, lab.startCommand);
-      screen.insertBefore(pane.view, footer);
+      lower.insertBefore(pane.view, tree.view);
     }
     typing = true;
-    footer.content = keyBar(theme, COMMAND_KEYS);
+    footer.content = keyBar(theme, commandKeys(theme.symbols));
+    pane.view.visible = true;
+    arrange();
     pane.focus();
   };
 
@@ -251,6 +306,7 @@ export function showLabScreen(
       draw();
     },
     t: enterCommands,
+    d: enterDiagram,
     q: quit,
   };
   renderer.keyInput.on('keypress', (key: KeyEvent) => {
@@ -264,6 +320,11 @@ export function showLabScreen(
       quit();
       return;
     }
+    if (diagram.view.visible) {
+      if (key.name === 'escape' || key.name === 'd') enterLab();
+      if (key.name === 'q') quit();
+      return;
+    }
     const action = key.ctrl || key.meta ? undefined : keys[key.name];
     if (!action) return;
     // Otherwise the key that opens the command line is also typed in it.
@@ -275,4 +336,12 @@ export function showLabScreen(
   arrange();
   draw();
   enterLab();
+  const changes = createChangeTracker();
+  return {
+    update(infra) {
+      const fresh = infra ? changes(infra) : new Set<string>();
+      tree.update(infra, fresh);
+      diagram.update(infra, fresh);
+    },
+  };
 }

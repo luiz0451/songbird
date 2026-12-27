@@ -28,13 +28,14 @@ Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or a bundler.
 
 Create each folder when its first file exists.
 
-| Folder         | Responsibility                              | May import |
-| -------------- | ------------------------------------------- | ---------- |
-| `src/content/` | Questions and flashcards, data only         | nothing    |
-| `src/study/`   | Mock exam and spaced review, pure functions | `content`  |
-| `src/floci/`   | Connection to the emulator and AWS clients  | nothing    |
-| `src/labs/`    | Scenarios: brief, setup, checks and session | `floci`    |
-| `src/tui/`     | Screens and keyboard, no business rules     | all        |
+| Folder         | Responsibility                                                | May import |
+| -------------- | ------------------------------------------------------------- | ---------- |
+| `src/content/` | Questions and flashcards, data only                           | nothing    |
+| `src/study/`   | Mock exam and spaced review, pure functions                   | `content`  |
+| `src/floci/`   | Connection to the emulator and AWS clients                    | nothing    |
+| `src/labs/`    | Scenarios: brief, setup, checks and session                   | `floci`    |
+| `src/infra/`   | Finds what exists in the account: one reader for each service | `floci`    |
+| `src/tui/`     | Screens and keyboard, no business rules                       | all        |
 
 No folder imports `tui`. Time, randomness and disk come in as parameters.
 
@@ -89,6 +90,12 @@ does not run them without a build. Use string unions and declared fields.
   configuration (NAT, routes, NACL), say so in the brief.
 - Every lab has at least two tests: it fails right after setup and passes with
   the solution applied.
+- The map of the account draws itself. For a new AWS service, add a reader in
+  `src/infra/readers.ts` and its look in `src/tui/resource_views.ts`. Do not
+  draw a map for one lab.
+- A glyph has a name in `src/tui/symbols.ts`, for Nerd Fonts and for ASCII. Do not
+  write it in a screen.
+- A link in the map is what the configuration says. Do not show it as working.
 - Setup is repeatable and deletes only what it created.
 - The Floci console neither shows nor edits a policy embedded in a role. Check
   that a repair is possible there before suggesting it.

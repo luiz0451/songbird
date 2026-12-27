@@ -1,5 +1,6 @@
 import {IAMClient} from '@aws-sdk/client-iam';
 import {S3Client} from '@aws-sdk/client-s3';
+import {SQSClient} from '@aws-sdk/client-sqs';
 import {AssumeRoleCommand, STSClient} from '@aws-sdk/client-sts';
 
 const FLOCI_URL = 'http://127.0.0.1:4566';
@@ -13,6 +14,7 @@ export interface Aws {
   accountId: string;
   iam: IAMClient;
   s3: S3Client;
+  sqs: SQSClient;
   /** An S3 client with the permissions of the role, not of the administrator. */
   s3As(roleName: string): Promise<S3Client>;
 }
@@ -34,6 +36,7 @@ export function createAws(accountId: string = DEFAULT_ACCOUNT_ID): Aws {
     accountId,
     iam: new IAMClient(config),
     s3: new S3Client({...config, forcePathStyle: true}),
+    sqs: new SQSClient(config),
     async s3As(roleName) {
       const {Credentials: session} = await sts.send(
         new AssumeRoleCommand({

@@ -3,12 +3,18 @@ import {test} from 'node:test';
 import {setTimeout} from 'node:timers/promises';
 import {createTestRenderer} from '@opentui/core/testing';
 import {createAws} from '../floci/aws.ts';
+import type {Resource} from '../infra/infra.ts';
 import type {Lab} from '../labs/lab.ts';
 import {LabSession} from '../labs/session.ts';
 import {showLabScreen} from './lab_screen.ts';
+import type {SymbolSet} from './symbols.ts';
 import {themeFor} from './theme.ts';
 
-async function open(options: Partial<Lab> = {}, width = 110) {
+async function open(
+  options: Partial<Lab> = {},
+  width = 110,
+  symbols: SymbolSet = 'nerd',
+) {
   const lab: Lab = {
     id: 'lab-1',
     title: 'Title',
@@ -31,10 +37,15 @@ async function open(options: Partial<Lab> = {}, width = 110) {
     exitOnCtrlC: false,
   });
   const calls: string[] = [];
-  showLabScreen(terminal.renderer, session, themeFor('dark'), {
-    env: {PATH: process.env['PATH'], GREETING: 'hello'},
-    quit: () => calls.push('quit'),
-  });
+  const account = showLabScreen(
+    terminal.renderer,
+    session,
+    themeFor('dark', symbols),
+    {
+      env: {PATH: process.env['PATH'], GREETING: 'hello'},
+      quit: () => calls.push('quit'),
+    },
+  );
   await session.prepare();
   // By time, not by frame: a real command answers when it wants.
   const shows = async (text: string) => {
@@ -47,7 +58,7 @@ async function open(options: Partial<Lab> = {}, width = 110) {
       await setTimeout(20);
     }
   };
-  return {...terminal, calls, shows};
+  return {...terminal, account, calls, shows};
 }
 
 test('c checks and shows each result with a symbol', async () => {
@@ -214,6 +225,94 @@ test('esc gives up the options before it leaves the command line', async () => {
   assert.doesNotMatch(await screen.shows('esc'), /get-role-template-version/);
   screen.mockInput.pressEscape();
   await screen.shows('c check');
+});
+
+const ORDERS: Resource = {
+  arn: 'arn:aws:sqs:us-east-1:1:orders',
+  kind: 'queue',
+  name: 'orders',
+  waiting: 0,
+  inFlight: 0,
+  links: [
+    {
+      kind: 'flow',
+      label: 'after 3 receives',
+      to: 'arn:aws:sqs:us-east-1:1:orders-dead',
+    },
+  ],
+};
+
+test('lists any resource and marks only what changed', async () => {
+  await using screen = await open();
+  screen.account.update([ORDERS]);
+  const frame = await screen.shows('orders queue  0 waiting');
+  assert.match(frame, /└─ after 3 receives ─▶ orders-dead/);
+  assert.doesNotMatch(frame, /● orders/);
+  const busy = {...ORDERS, waiting: 1};
+  screen.account.update([busy]);
+  await screen.shows('● orders queue  1 waiting');
+  for (let read = 0; read < 3; read += 1) screen.account.update([busy]);
+  assert.doesNotMatch(await screen.shows('1 waiting'), /● orders/);
+});
+
+test('d opens the diagram over the lab, and esc goes back', async () => {
+  await using screen = await open();
+  screen.account.update([ORDERS]);
+  await screen.shows('orders queue');
+  screen.mockInput.pressKey('d');
+  const frame = await screen.shows('Diagram of your account');
+  assert.match(frame, /│ orders +├─+▶┆ orders-dead/);
+  assert.doesNotMatch(frame, /Checks/);
+  screen.mockInput.pressEscape();
+  assert.doesNotMatch(await screen.shows('Checks'), /Diagram of/);
+});
+
+test('the arrows reach the end of a diagram that does not fit', async () => {
+  for (const [symbols, end] of [
+    ['nerd', 'orders-dead ┆'],
+    ['ascii', 'orders-dead :'],
+  ] as const) {
+    await using screen = await open({}, 44, symbols);
+    screen.account.update([ORDERS]);
+    screen.mockInput.pressKey('d');
+    assert.ok(!(await screen.shows('Diagram of')).includes(end));
+    for (let step = 0; step < 10; step += 1) {
+      screen.mockInput.pressArrow('right');
+    }
+    await screen.shows(end);
+  }
+});
+
+test('the ascii symbols are only ascii, in every view', async () => {
+  await using screen = await open({}, 110, 'ascii');
+  screen.account.update([ORDERS]);
+  const onlyAscii = /^[\n\x20-\x7e]*$/;
+  assert.match(await screen.shows('orders queue'), onlyAscii);
+  screen.mockInput.pressKey('c');
+  assert.match(await screen.shows('x Cannot write'), onlyAscii);
+  screen.mockInput.pressKey('t');
+  await run(screen, 'echo done$((1+1))');
+  assert.match(await screen.shows('done2'), onlyAscii);
+  screen.mockInput.pressEscape();
+  await screen.shows('c check');
+  screen.mockInput.pressKey('d');
+  assert.match(await screen.shows('Diagram of'), onlyAscii);
+});
+
+test('says when the account cannot be read', async () => {
+  await using screen = await open();
+  screen.account.update(undefined);
+  await screen.shows('Floci does not answer');
+});
+
+test('a narrow terminal shows the account or the commands, not both', async () => {
+  await using screen = await open({}, 60);
+  screen.account.update([ORDERS]);
+  await screen.shows('orders queue');
+  screen.mockInput.pressKey('t');
+  assert.doesNotMatch(await screen.shows('AWS CLI on Floci'), /orders queue/);
+  screen.mockInput.pressEscape();
+  await screen.shows('orders queue');
 });
 
 test('ctrl+c stops the running command', async () => {

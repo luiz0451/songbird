@@ -20,7 +20,8 @@ pnpm start
 | ----- | ---------------------------------------------------------------- |
 | `c`   | Checks your solution                                             |
 | `t`   | Opens a command line for the AWS CLI under the lab               |
-| `esc` | Goes from the command line back to the lab                       |
+| `d`   | Opens the diagram of what exists in your account                 |
+| `esc` | Goes back to the lab                                             |
 | `tab` | Completes the command, including the names of existing resources |
 | `h`   | Shows a hint                                                     |
 | `r`   | Restarts from scratch                                            |
@@ -28,6 +29,9 @@ pnpm start
 
 The command line runs one command at a time and shows the answer. It is not a
 terminal: programs that ask for input, such as `vim`, do not work in it.
+
+The icons need a [Nerd Font](https://www.nerdfonts.com/) in your terminal. Without
+one, use `pnpm start --ascii`.
 
 The scenario restarts every time the program opens. To turn Floci off:
 `docker compose down`.

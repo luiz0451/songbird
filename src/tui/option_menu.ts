@@ -56,7 +56,7 @@ export function createOptionMenu(
     if (options.length > PAGE) {
       const end = Math.min(start + PAGE, options.length);
       chunks.push(
-        fg(theme.muted)(`\n ${start + 1}–${end} of ${options.length}`),
+        fg(theme.muted)(`\n ${start + 1}-${end} of ${options.length}`),
       );
     }
     view.content = new StyledText(chunks);

@@ -1,0 +1,143 @@
+import type {BorderCharacters} from '@opentui/core';
+
+/** The outline of a box: each row from left to right. */
+export interface Frame {
+  top: readonly [left: string, across: string, right: string];
+  bottom: readonly [left: string, across: string, right: string];
+  side: string;
+}
+
+/**
+ * Every glyph of the interface, by what it means. A screen asks for the name,
+ * so another set changes all of them at once.
+ */
+export interface Symbols {
+  icons: Record<
+    | 'role'
+    | 'bucket'
+    | 'queue'
+    | 'file'
+    | 'missing'
+    | 'everything'
+    | 'terminal'
+    | 'account'
+    | 'diagram',
+    string
+  >;
+  frames: Record<'plain' | 'bucket' | 'queue' | 'missing', Frame>;
+  /** Indexed by the sum of up 1, down 2, left 4 and right 8. */
+  lines: string;
+  spinner: readonly string[];
+  pass: string;
+  fail: string;
+  pending: string;
+  fresh: string;
+  prompt: string;
+  ellipsis: string;
+  /** Before a name that is already somewhere else in the diagram. */
+  again: string;
+  previous: string;
+  move: string;
+  progress: {done: string; left: string};
+  message: {there: string; none: string};
+  heads: {pass: string; stop: string};
+  branch: {next: string; last: string};
+  hasScrollbar: boolean;
+}
+
+export type SymbolSet = 'nerd' | 'ascii';
+
+export const SYMBOLS: Record<SymbolSet, Symbols> = {
+  // The icons are from Font Awesome, inside every Nerd Font.
+  nerd: {
+    icons: {
+      role: '\uf2c1',
+      bucket: '\uf171',
+      queue: '\uf01c',
+      file: '\uf016',
+      missing: '\uf059',
+      everything: '\uf069',
+      terminal: '\uf120',
+      account: '\uf0c2',
+      diagram: '\uf0e8',
+    },
+    frames: {
+      plain: {top: ['╭', '─', '╮'], bottom: ['╰', '─', '╯'], side: '│'},
+      // Open on top, with a solid base: something to put things in.
+      bucket: {top: ['┌', '╌', '┐'], bottom: ['┕', '━', '┙'], side: '│'},
+      // A pipe.
+      queue: {top: ['╒', '═', '╕'], bottom: ['╘', '═', '╛'], side: '│'},
+      missing: {top: ['╭', '┄', '╮'], bottom: ['╰', '┄', '╯'], side: '┆'},
+    },
+    lines: ' │││─╯╮┤─╰╭├─┴┬┼',
+    spinner: ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'],
+    pass: '✔',
+    fail: '✘',
+    pending: '◌',
+    fresh: '●',
+    prompt: '❯',
+    ellipsis: '…',
+    again: '↩',
+    previous: '↑',
+    move: '↑ ↓ ← →',
+    progress: {done: '━', left: '┄'},
+    message: {there: '▮', none: '▯'},
+    heads: {pass: '▶', stop: '✕'},
+    branch: {next: '├─', last: '└─'},
+    hasScrollbar: true,
+  },
+  ascii: {
+    icons: {
+      role: '@',
+      bucket: 'U',
+      queue: '=',
+      file: '-',
+      missing: '?',
+      everything: '*',
+      terminal: '$',
+      account: '~',
+      diagram: '#',
+    },
+    frames: {
+      plain: {top: ['+', '-', '+'], bottom: ['+', '-', '+'], side: '|'},
+      bucket: {top: ['+', ' ', '+'], bottom: ['+', '=', '+'], side: '|'},
+      queue: {top: ['+', '=', '+'], bottom: ['+', '=', '+'], side: '|'},
+      missing: {top: ['+', '.', '+'], bottom: ['+', '.', '+'], side: ':'},
+    },
+    lines: ' |||-+++-+++-+++',
+    spinner: ['|', '/', '-', '\\'],
+    pass: 'v',
+    fail: 'x',
+    pending: 'o',
+    fresh: '*',
+    prompt: '>',
+    ellipsis: '...',
+    again: '<',
+    previous: 'up',
+    move: 'arrows',
+    progress: {done: '=', left: '.'},
+    message: {there: '#', none: '.'},
+    heads: {pass: '>', stop: 'x'},
+    branch: {next: '|-', last: '`-'},
+    // OpenTUI draws it with blocks and has no other way.
+    hasScrollbar: false,
+  },
+};
+
+/** The plain frame, for the boxes that OpenTUI draws. */
+export function borderOf({frames}: Symbols): BorderCharacters {
+  const {top, bottom, side} = frames.plain;
+  return {
+    topLeft: top[0],
+    topRight: top[2],
+    bottomLeft: bottom[0],
+    bottomRight: bottom[2],
+    horizontal: top[1],
+    vertical: side,
+    topT: top[1],
+    bottomT: bottom[1],
+    leftT: side,
+    rightT: side,
+    cross: side,
+  };
+}

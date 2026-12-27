@@ -18,11 +18,10 @@ import {
 import {complete} from './complete.ts';
 import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
 import {createOptionMenu} from './option_menu.ts';
+import {borderOf} from './symbols.ts';
 import {scrollStyle, type Role, type Theme} from './theme.ts';
 
 const MAX_OUTPUT_CHARS = 50_000;
-const PROMPT = '❯ ';
-const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_MS = 80;
 
 interface Entry {
@@ -30,9 +29,9 @@ interface Entry {
   kind: 'command' | 'answer' | Role;
 }
 
-function tokensOf({kind, text}: Entry): Token[] {
+function tokensOf({kind, text}: Entry, prompt: string): Token[] {
   if (kind === 'command') {
-    return [{text: `\n${PROMPT}`, role: 'muted'}, ...highlightCommand(text)];
+    return [{text: `\n${prompt}`, role: 'muted'}, ...highlightCommand(text)];
   }
   if (kind === 'answer') return highlightAnswer(text);
   return [{text, role: kind}];
@@ -56,6 +55,8 @@ export function createCommandPane(
   env: NodeJS.ProcessEnv,
   startCommand: string,
 ): CommandPane {
+  const {symbols, ...colors} = theme;
+  const promptText = `${symbols.prompt} `;
   const history: string[] = [];
   let place = 0;
   let running: ChildProcess | undefined;
@@ -76,7 +77,7 @@ export function createCommandPane(
   let preview = '';
   const syntaxStyle = SyntaxStyle.fromStyles(
     Object.fromEntries(
-      Object.entries(theme).map(([role, color]) => [role, {fg: color}]),
+      Object.entries(colors).map(([role, color]) => [role, {fg: color}]),
     ),
     renderer.nativeScene,
   );
@@ -87,7 +88,7 @@ export function createCommandPane(
     backgroundColor: 'transparent',
     focusedBackgroundColor: 'transparent',
     cursorColor: theme.accent,
-    placeholder: 'aws …',
+    placeholder: 'aws',
     placeholderColor: theme.muted,
     syntaxStyle,
     onContentChange: () => {
@@ -109,7 +110,7 @@ export function createCommandPane(
     flexShrink: 0,
   });
   const prompt = new TextRenderable(renderer, {
-    content: PROMPT,
+    content: promptText,
     fg: theme.accent,
   });
   line.add(prompt);
@@ -117,12 +118,12 @@ export function createCommandPane(
 
   const view = new BoxRenderable(renderer, {
     border: true,
-    borderStyle: 'rounded',
+    customBorderChars: borderOf(symbols),
     titleColor: theme.value,
     borderColor: theme.muted,
-    title: ' AWS CLI on Floci ',
-    height: '50%',
-    flexShrink: 0,
+    title: ` ${symbols.icons.terminal} AWS CLI on Floci `,
+    flexGrow: 3,
+    flexBasis: 0,
     paddingX: 1,
   });
   view.add(scroll);
@@ -143,7 +144,10 @@ export function createCommandPane(
     output.content = new StyledText(
       entries
         .flatMap(entry =>
-          tokensOf({...entry, text: entry.text.slice(-MAX_OUTPUT_CHARS)}),
+          tokensOf(
+            {...entry, text: entry.text.slice(-MAX_OUTPUT_CHARS)},
+            promptText,
+          ),
         )
         .map(token => fg(theme[token.role])(token.text)),
     );
@@ -177,13 +181,13 @@ export function createCommandPane(
 
     let frame = 0;
     const spinner = setInterval(() => {
-      frame = (frame + 1) % SPINNER.length;
-      prompt.content = `${SPINNER[frame]} `;
+      frame = (frame + 1) % symbols.spinner.length;
+      prompt.content = `${symbols.spinner[frame] ?? ''} `;
     }, SPINNER_MS);
     const finish = () => {
       clearInterval(spinner);
       running = undefined;
-      if (!renderer.isDestroyed) prompt.content = PROMPT;
+      if (!renderer.isDestroyed) prompt.content = promptText;
     };
 
     let answered = false;
@@ -202,9 +206,9 @@ export function createCommandPane(
     child.on('close', (code, signal) => {
       finish();
       if (signal) write('value', 'stopped');
-      else if (code) write('wrong', `✘ exit code ${code}`);
+      else if (code) write('wrong', `${symbols.fail} exit code ${code}`);
       // Many AWS commands that change something answer nothing.
-      else if (!answered) write('right', '✔ done');
+      else if (!answered) write('right', `${symbols.pass} done`);
     });
   };
 
