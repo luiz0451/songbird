@@ -6,7 +6,9 @@ import {createAws} from '../floci/aws.ts';
 import type {Resource} from '../infra/infra.ts';
 import type {Lab} from '../labs/lab.ts';
 import {LabSession} from '../labs/session.ts';
-import {showLabScreen} from './lab_screen.ts';
+import {createApp} from './app.ts';
+import {createLabScreen} from './lab_screen.ts';
+import {createUi} from './screen.ts';
 import type {SymbolSet} from './symbols.ts';
 import {themeFor} from './theme.ts';
 
@@ -38,15 +40,14 @@ async function open(
     exitOnCtrlC: false,
   });
   const calls: string[] = [];
-  const account = showLabScreen(
-    terminal.renderer,
-    session,
-    themeFor('dark', symbols),
-    {
-      env: {PATH: process.env['PATH'], GREETING: 'hello'},
-      quit: () => calls.push('quit'),
-    },
-  );
+  const ui = createUi(terminal.renderer, themeFor('dark', symbols));
+  const app = createApp(ui, () => calls.push('quit'));
+  const account = createLabScreen(ui, session, {
+    confirm: app.confirm,
+    env: {PATH: process.env['PATH'], GREETING: 'hello'},
+    leave: () => calls.push('leave'),
+  });
+  app.show(account);
   await session.prepare();
   // By time, not by frame: a real command answers when it wants.
   const shows = async (text: string) => {
@@ -59,7 +60,18 @@ async function open(
       await setTimeout(20);
     }
   };
-  return {...terminal, account, calls, shows};
+  /** The terminal holds the escape key for a moment. */
+  const hides = async (text: string) => {
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      await terminal.flush();
+      const frame = terminal.captureCharFrame();
+      if (!frame.includes(text)) return frame;
+      assert.ok(Date.now() < deadline, `Still "${text}" in: ${frame}`);
+      await setTimeout(20);
+    }
+  };
+  return {...terminal, account, calls, shows, hides};
 }
 
 test('c checks and shows each result with a symbol', async () => {
@@ -108,12 +120,50 @@ test('says what to do when Floci is down', async () => {
   await screen.shows('Floci did not answer');
 });
 
-test('q and ctrl+c quit', async () => {
+test('esc leaves the lab, and quitting it unsolved asks first', async () => {
   await using screen = await open();
-  screen.mockInput.pressKey('q');
   screen.mockInput.pressKey('c', {ctrl: true});
-  await screen.flush();
-  assert.deepEqual(screen.calls, ['quit', 'quit']);
+  await screen.shows('Quit?');
+  assert.deepEqual(screen.calls, []);
+  // Who insists does not have to read.
+  screen.mockInput.pressKey('c', {ctrl: true});
+  assert.deepEqual(screen.calls, ['quit']);
+  screen.mockInput.pressEscape();
+  await screen.hides('Quit?');
+  screen.mockInput.pressEscape();
+  await setTimeout(100);
+  assert.deepEqual(screen.calls, ['quit', 'leave']);
+});
+
+test('restarting asks first, because it undoes the repair', async () => {
+  let setups = 0;
+  await using screen = await open({
+    setup: async () => {
+      setups += 1;
+    },
+  });
+  screen.mockInput.pressKey('r');
+  await screen.shows('Restart the lab?');
+  assert.equal(setups, 1);
+  screen.mockInput.pressEnter();
+  assert.doesNotMatch(await screen.shows('Ready'), /Restart the lab/);
+  assert.equal(setups, 2);
+});
+
+test('a question mark in the command line is only text', async () => {
+  await using screen = await open();
+  screen.mockInput.pressKey('t');
+  await screen.mockInput.typeText('echo q?');
+  assert.doesNotMatch(await screen.shows('echo q?'), /Keys/);
+});
+
+test('the account stays beside the brief and the command line', async () => {
+  await using screen = await open({startCommand: 'aws iam get-role'});
+  screen.account.update([ORDERS]);
+  const frame = await screen.shows('orders queue');
+  assert.match(frame, /Fix the permission/);
+  // Ready to read before the person opens it.
+  assert.match(frame, /aws iam get-role/);
 });
 
 async function run(
@@ -339,7 +389,7 @@ test('long text scrolls instead of covering the checks', async () => {
   const frame = await screen.shows('◌ Cannot write');
   assert.match(frame, /^ *◌ Reads *$/m);
   assert.match(frame, /^ *◌ Cannot write *$/m);
-  assert.match(frame, /q quit/);
+  assert.match(frame, /esc home/);
   assert.doesNotMatch(frame, /Line 39/);
   screen.mockInput.pressKey('END');
   await screen.shows('Line 39');
