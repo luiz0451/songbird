@@ -63,7 +63,7 @@ function asApp(
   return {
     name,
     async passes(aws) {
-      const allowed = await isAllowed(request(await aws.s3As(ROLE)));
+      const allowed = await isAllowed(request((await aws.as(ROLE)).s3));
       return allowed === (expected === 'allowed');
     },
   };

@@ -1,6 +1,6 @@
 import {parseArgs} from 'node:util';
 import {createCliRenderer} from '@opentui/core';
-import {createAws, localAwsEnv} from './floci/aws.ts';
+import {createAws, labAccountId, localAwsEnv} from './floci/aws.ts';
 import {watchInfra} from './infra/watch.ts';
 import {IAM_1} from './labs/iam_1.ts';
 import {LabSession} from './labs/session.ts';
@@ -10,7 +10,7 @@ import {themeFor} from './tui/theme.ts';
 const TERMINAL_REPLY_MS = 300;
 
 const {values: options} = parseArgs({options: {ascii: {type: 'boolean'}}});
-const aws = createAws();
+const aws = createAws(labAccountId(0));
 const session = new LabSession(IAM_1, aws);
 const renderer = await createCliRenderer({exitOnCtrlC: false});
 const mode = await renderer.waitForThemeMode(TERMINAL_REPLY_MS);

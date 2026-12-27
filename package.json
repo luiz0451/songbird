@@ -10,10 +10,10 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "node --test \"src/**/*.test.ts\"",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
-    "check:quotes": "node scripts/check_quotes.ts"
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {
+    "@aws-sdk/client-ec2": "^3.1197.0",
     "@aws-sdk/client-iam": "^3.1197.0",
     "@aws-sdk/client-s3": "^3.1197.0",
     "@aws-sdk/client-sqs": "^3.1197.0",

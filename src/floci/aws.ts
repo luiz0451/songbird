@@ -1,5 +1,6 @@
 import {IAMClient} from '@aws-sdk/client-iam';
 import {S3Client} from '@aws-sdk/client-s3';
+import {EC2Client} from '@aws-sdk/client-ec2';
 import {SQSClient} from '@aws-sdk/client-sqs';
 import {AssumeRoleCommand, STSClient} from '@aws-sdk/client-sts';
 
@@ -7,23 +8,26 @@ const FLOCI_URL = 'http://127.0.0.1:4566';
 const REGION = 'us-east-1';
 const SECRET = 'test';
 
-/** The account the person studies in. Tests use others. */
-const DEFAULT_ACCOUNT_ID = '000000000000';
+/** Accounts that start with 0 belong to the person. Tests use others. */
+export function labAccountId(index: number): string {
+  return String(index + 1).padStart(12, '0');
+}
 
 export interface Aws {
   accountId: string;
   iam: IAMClient;
   s3: S3Client;
   sqs: SQSClient;
-  /** An S3 client with the permissions of the role, not of the administrator. */
-  s3As(roleName: string): Promise<S3Client>;
+  ec2: EC2Client;
+  /** Clients with the permissions of the role, not of the administrator. */
+  as(roleName: string): Promise<Pick<Aws, 's3' | 'sqs'>>;
 }
 
 /**
  * Clients of the emulator. The endpoint and the credentials are always given,
  * so the SDK never falls back to the real account of this machine.
  */
-export function createAws(accountId: string = DEFAULT_ACCOUNT_ID): Aws {
+export function createAws(accountId: string): Aws {
   const config = {
     endpoint: FLOCI_URL,
     region: REGION,
@@ -37,7 +41,8 @@ export function createAws(accountId: string = DEFAULT_ACCOUNT_ID): Aws {
     iam: new IAMClient(config),
     s3: new S3Client({...config, forcePathStyle: true}),
     sqs: new SQSClient(config),
-    async s3As(roleName) {
+    ec2: new EC2Client(config),
+    async as(roleName) {
       const {Credentials: session} = await sts.send(
         new AssumeRoleCommand({
           RoleArn: `arn:aws:iam::${accountId}:role/${roleName}`,
@@ -47,15 +52,18 @@ export function createAws(accountId: string = DEFAULT_ACCOUNT_ID): Aws {
       if (!session?.AccessKeyId || !session.SecretAccessKey) {
         throw new Error(`No credentials for the role ${roleName}`);
       }
-      return new S3Client({
+      const roleConfig = {
         ...config,
-        forcePathStyle: true,
         credentials: {
           accessKeyId: session.AccessKeyId,
           secretAccessKey: session.SecretAccessKey,
           ...(session.SessionToken && {sessionToken: session.SessionToken}),
         },
-      });
+      };
+      return {
+        s3: new S3Client({...roleConfig, forcePathStyle: true}),
+        sqs: new SQSClient(roleConfig),
+      };
     },
   };
 }
