@@ -17,10 +17,10 @@ import {
 } from '@opentui/core';
 import {complete} from './complete.ts';
 import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
+import {createOptionMenu} from './option_menu.ts';
 import {scrollStyle, type Role, type Theme} from './theme.ts';
 
 const MAX_OUTPUT_CHARS = 50_000;
-const MAX_SUGGESTIONS = 12;
 const PROMPT = '❯ ';
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_MS = 80;
@@ -40,6 +40,8 @@ function tokensOf({kind, text}: Entry): Token[] {
 
 export interface CommandPane {
   view: BoxRenderable;
+  /** Closes the list of options. False when there was none. */
+  closeOptions(): boolean;
   focus(): void;
   blur(): void;
 }
@@ -69,11 +71,9 @@ export function createCommandPane(
   });
   scroll.add(output);
 
-  const suggestions = new TextRenderable(renderer, {
-    visible: false,
-    fg: theme.name,
-    flexShrink: 0,
-  });
+  const menu = createOptionMenu(renderer, theme);
+  /** What the menu wrote. Any other text comes from the person. */
+  let preview = '';
   const syntaxStyle = SyntaxStyle.fromStyles(
     Object.fromEntries(
       Object.entries(theme).map(([role, color]) => [role, {fg: color}]),
@@ -91,7 +91,7 @@ export function createCommandPane(
     placeholderColor: theme.muted,
     syntaxStyle,
     onContentChange: () => {
-      suggestions.visible = false;
+      if (input.value !== preview) menu.close();
       input.clearAllHighlights();
       let start = 0;
       for (const {text, role} of highlightCommand(input.value)) {
@@ -126,7 +126,7 @@ export function createCommandPane(
     paddingX: 1,
   });
   view.add(scroll);
-  view.add(suggestions);
+  view.add(menu.view);
   view.add(line);
 
   const entries: Entry[] = [];
@@ -208,21 +208,19 @@ export function createCommandPane(
     });
   };
 
+  const fill = (command: string) => {
+    preview = command;
+    input.value = command;
+    input.gotoLineEnd();
+  };
+
   const suggest = async () => {
     const asked = input.value;
-    const {command, options} = await complete(asked, env);
+    const completion = await complete(asked, env);
     // The person kept typing: this answer is about an older command.
     if (renderer.isDestroyed || input.value !== asked) return;
-    if (command !== asked) {
-      input.value = command;
-      input.gotoLineEnd();
-    }
-    if (!options.length) return;
-    const more = options.length - MAX_SUGGESTIONS;
-    suggestions.content =
-      options.slice(0, MAX_SUGGESTIONS).join('  ') +
-      (more > 0 ? `  +${more}` : '');
-    suggestions.visible = true;
+    fill(completion.command);
+    if (completion.options.length) menu.open(completion);
   };
 
   const recall = (step: number) => {
@@ -232,6 +230,11 @@ export function createCommandPane(
   };
 
   input.on(InputRenderableEvents.ENTER, () => {
+    if (menu.isOpen()) {
+      menu.close();
+      fill(`${input.value} `);
+      return;
+    }
     const command = input.value.trim();
     if (!command || running) return;
     history.push(command);
@@ -240,7 +243,10 @@ export function createCommandPane(
     run(command);
   });
   input.onKeyDown = (key: KeyEvent) => {
-    if (key.name === 'up') recall(-1);
+    const back = key.name === 'up' || (key.name === 'tab' && key.shift);
+    const next = key.name === 'down' || key.name === 'tab';
+    if (menu.isOpen() && (back || next)) fill(menu.move(back ? -1 : 1));
+    else if (key.name === 'up') recall(-1);
     else if (key.name === 'down') recall(1);
     else if (key.name === 'tab') {
       suggest().catch((error: unknown) => {
@@ -262,6 +268,11 @@ export function createCommandPane(
 
   return {
     view,
+    closeOptions() {
+      if (!menu.isOpen()) return false;
+      fill(menu.close());
+      return true;
+    },
     focus() {
       view.borderColor = theme.accent;
       input.focus();

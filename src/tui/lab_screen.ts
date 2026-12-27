@@ -257,7 +257,7 @@ export function showLabScreen(
     if (typing) {
       if (key.name !== 'escape') return;
       key.preventDefault();
-      enterLab();
+      if (!pane?.closeOptions()) enterLab();
       return;
     }
     if (key.ctrl && key.name === 'c') {

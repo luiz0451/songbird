@@ -169,6 +169,53 @@ test('tab completes the command and lists the ways to go', async () => {
   await screen.shows('aws iam get-role-policy ');
 });
 
+/** Opens the list of `get-role`, `get-role-policy`, `get-role-template-version`. */
+async function openOptions() {
+  const screen = await open();
+  screen.mockInput.pressKey('t');
+  await screen.mockInput.typeText('aws iam get-role');
+  screen.mockInput.pressTab();
+  await screen.shows('get-role-template-version');
+  return screen;
+}
+
+test('tab goes around the options, and shift+tab goes back', async () => {
+  await using screen = await openOptions();
+  const {mockInput, shows} = screen;
+  mockInput.pressTab();
+  mockInput.pressTab();
+  await shows('❯ aws iam get-role-policy');
+  mockInput.pressTab();
+  await shows('❯ aws iam get-role-template-version');
+  mockInput.pressTab();
+  assert.match(await shows('❯ aws iam get-role '), /❯ aws iam get-role +│/);
+  mockInput.pressTab({shift: true});
+  await shows('❯ aws iam get-role-template-version');
+});
+
+test('enter takes the option without running the command', async () => {
+  await using screen = await openOptions();
+  screen.mockInput.pressTab();
+  screen.mockInput.pressTab();
+  await screen.shows('❯ aws iam get-role-policy');
+  screen.mockInput.pressEnter();
+  await screen.mockInput.typeText('--x');
+  const frame = await screen.shows('❯ aws iam get-role-policy --x');
+  assert.doesNotMatch(frame, /get-role-template-version/);
+});
+
+test('esc gives up the options before it leaves the command line', async () => {
+  await using screen = await openOptions();
+  screen.mockInput.pressTab();
+  screen.mockInput.pressTab();
+  await screen.shows('❯ aws iam get-role-policy');
+  screen.mockInput.pressEscape();
+  await screen.shows('❯ aws iam get-role ');
+  assert.doesNotMatch(await screen.shows('esc'), /get-role-template-version/);
+  screen.mockInput.pressEscape();
+  await screen.shows('c check');
+});
+
 test('ctrl+c stops the running command', async () => {
   await using screen = await open();
   screen.mockInput.pressKey('t');
