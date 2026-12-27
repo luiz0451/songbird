@@ -1,99 +1,105 @@
-# Sabatina
+# Songbird
 
-Treino prático para a prova AWS SAA-C03, no terminal. Uma TUI prepara cenários
-no Floci (emulador local da AWS), a pessoa conserta a infraestrutura e o
-programa corrige. Não há site.
+Hands-on practice for the AWS SAA-C03 exam, in the terminal. A TUI prepares
+scenarios on Floci (a local AWS emulator), the person repairs the
+infrastructure, and the program checks it. There is no website.
 
-## Comandos
+## Commands
 
-| Comando       | Uso                                                    |
+| Command       | Use                                                    |
 | ------------- | ------------------------------------------------------ |
-| `pnpm verify` | Tipos, lint, formatação e testes. Rode antes de commit |
-| `pnpm format` | Formata tudo                                           |
-| `pnpm test`   | Testes. Um só: `node --test src/caminho/x.test.ts`     |
+| `pnpm start`  | Starts Floci and opens the TUI                         |
+| `pnpm verify` | Types, lint, format and tests. Run before every commit |
+| `pnpm format` | Formats everything                                     |
+| `pnpm test`   | Tests. Just one: `node --test src/path/x.test.ts`      |
 
-O Node executa os arquivos `.ts` direto. Não há build.
+Node runs the `.ts` files directly. There is no build. Tests need Floci
+running: `docker compose up -d --wait`.
 
 ## Stack
 
-- pnpm, Node 26, TypeScript 7 (compilador nativo, o antigo tsgo).
-- oxlint com regras que usam tipos, oxfmt, `node:test`.
-- TUI: `@opentui/core`. AWS: SDK v3. Infraestrutura: Floci em `compose.yaml`.
+- pnpm, Node 26, TypeScript 7 (the native compiler, formerly tsgo).
+- oxlint with type-aware rules, oxfmt, `node:test`.
+- TUI: `@opentui/core`. AWS: SDK v3. Infrastructure: Floci in `compose.yaml`.
 
-Não adicione ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node nem bundler.
+Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or a bundler.
 
-## Arquitetura
+## Architecture
 
-Crie cada pasta quando o primeiro arquivo dela existir.
+Create each folder when its first file exists.
 
-| Pasta          | Responsabilidade                           | Pode importar |
-| -------------- | ------------------------------------------ | ------------- |
-| `src/content/` | Questões e flashcards, só dados            | nada          |
-| `src/study/`   | Simulado e revisão espaçada, funções puras | `content`     |
-| `src/floci/`   | Conexão com o emulador e clientes da AWS   | nada          |
-| `src/labs/`    | Cenários: enunciado, preparação e correção | `floci`       |
-| `src/tui/`     | Telas e teclado, sem regra de negócio      | todas         |
+| Folder         | Responsibility                              | May import |
+| -------------- | ------------------------------------------- | ---------- |
+| `src/content/` | Questions and flashcards, data only         | nothing    |
+| `src/study/`   | Mock exam and spaced review, pure functions | `content`  |
+| `src/floci/`   | Connection to the emulator and AWS clients  | nothing    |
+| `src/labs/`    | Scenarios: brief, setup, checks and session | `floci`    |
+| `src/tui/`     | Screens and keyboard, no business rules     | all        |
 
-Nenhuma pasta importa `tui`. Data, sorteio e disco entram por parâmetro.
+No folder imports `tui`. Time, randomness and disk come in as parameters.
 
 ## TypeScript
 
-Siga o [guia do Google](https://google.github.io/styleguide/tsguide.html). O
-lint e o formatador cobrem parte dele. O resto é com você:
+Follow the [Google guide](https://google.github.io/styleguide/tsguide.html).
+The linter and the formatter cover part of it. The rest is on you:
 
-- Arquivos em `snake_case`, tipos em `UpperCamelCase`, funções e variáveis em
-  `lowerCamelCase`, constantes de módulo em `CONSTANT_CASE`.
-- Exports com nome. Imports relativos, com a extensão `.ts`.
-- Função exportada declara o tipo de retorno.
-- `function` para função com nome. Arrow function para callback.
-- `unknown` no lugar de `any`. Valide na entrada em vez de usar `as`.
-- Classe só quando há estado com ciclo de vida. Senão, função.
-- JSDoc explica o motivo ou o contrato. Não repita o nome nem o tipo.
+- Files in `snake_case`, types in `UpperCamelCase`, functions and variables in
+  `lowerCamelCase`, module constants in `CONSTANT_CASE`.
+- Named exports. Relative imports, with the `.ts` extension.
+- An exported function declares its return type.
+- `function` for a named function. Arrow function for a callback.
+- `unknown` instead of `any`. Validate at the entrance instead of using `as`.
+- A class only when there is state with a life cycle. Otherwise, a function.
+- JSDoc explains the reason or the contract. Do not repeat the name or type.
 
-Exceção ao guia: sem `enum` e sem parameter properties, porque o Node não os
-executa sem build. Use união de strings e campos declarados.
+Exception to the guide: no `enum` and no parameter properties, because Node
+does not run them without a build. Use string unions and declared fields.
 
-## Engenharia
+## Engineering
 
-- Resolva o problema de hoje. Sem opção, camada ou interface para uso futuro.
-- Procure antes de escrever, nesta ordem: código do repositório, API do Node,
-  dependência já instalada, pacote novo.
-- Pacote novo precisa ser mantido, ter tipos, ter licença compatível e
-  substituir código que daria trabalho manter. Diga o motivo no commit.
-- Não embrulhe uma dependência só para trocar os nomes dela.
-- Extraia abstração na terceira repetição.
-- Valide só nas bordas: disco, rede e entrada da pessoa.
-- Lance erros específicos e deixe quem chamou decidir. Não engula `catch`.
-- Apague código morto. O histórico está no git.
+- Solve today's problem. No option, layer or interface for future use.
+- Look before writing, in this order: this repository, the Node API, an
+  installed dependency, a new package.
+- A new package must be maintained, typed, compatibly licensed, and replace
+  code that would be work to maintain. Give the reason in the commit.
+- Do not wrap a dependency just to rename its parts.
+- Extract an abstraction at the third repetition.
+- Validate only at the edges: disk, network and what the person types.
+- Throw specific errors and let the caller decide. Do not swallow a `catch`.
+- Delete dead code. The history is in git.
 
-## Testes
+## Tests
 
-- Comportamento novo ou bug começa por um teste que falha pelo motivo certo.
-- Teste o resultado, não a implementação. Não simule módulo do próprio projeto.
-- Testes de laboratório rodam contra o Floci de verdade.
-- Não desligue regra, teste ou tipo para o `verify` passar. Corrija a causa.
+- New behavior or a bug starts with a test that fails for the right reason.
+- Test the result, not the implementation. Do not mock this project's modules.
+- Lab tests run against the real Floci.
+- Do not turn off a rule, test or type to make `verify` pass. Fix the cause.
 
-## Laboratórios
+## Labs
 
-- Todo cliente da AWS sai de `src/floci/`, com endpoint local e credenciais
-  falsas explícitos. Não use as credenciais da máquina: um laboratório não pode
-  alcançar uma conta real.
-- Portas publicadas só em `127.0.0.1`.
-- A correção testa o comportamento e aceita qualquer solução válida. Se o Floci
-  só guarda a configuração (NAT, rotas, NACL), diga isso no enunciado.
-- Todo laboratório tem dois testes: falha logo após a preparação e passa com a
-  solução aplicada.
-- A preparação pode ser repetida e apaga só o que ela mesma criou.
+- Every AWS client comes from `src/floci/`, with an explicit local endpoint and
+  fake credentials. Do not use the credentials of the machine: a lab must not
+  reach a real account.
+- Published ports only on `127.0.0.1`.
+- Each test uses its own Floci account (12 digits). `000000000000` belongs to
+  the person.
+- Checks test behavior and accept any valid solution. If Floci only stores the
+  configuration (NAT, routes, NACL), say so in the brief.
+- Every lab has at least two tests: it fails right after setup and passes with
+  the solution applied.
+- Setup is repeatable and deletes only what it created.
+- The Floci console neither shows nor edits a policy embedded in a role. Check
+  that a repair is possible there before suggesting it.
 
-## Conteúdo
+## Content
 
-- Texto para a pessoa em pt-BR, com nomes de serviço em inglês. Código,
-  comentários e commits em inglês.
-- Questões originais, com link e citação literal da documentação da AWS.
-- Não copie questão de prova, curso ou simulado de terceiros.
+- Everything in the repository is in English, with the wording of the AWS
+  documentation and the exam.
+- Original questions, with a link and a literal quote of the AWS documentation.
+- Do not copy questions from the exam, courses or third-party mock exams.
 
 ## Git
 
-- Um assunto por commit, no imperativo, em inglês e minúsculas.
-- Adicione arquivos pelo nome. Sem assinatura de ferramenta nem link de sessão.
-- Commit e push só quando a pessoa pedir.
+- One subject per commit, imperative, in lowercase English.
+- Add files by name. No tool signature and no session link.
+- Commit and push only when the person asks.

@@ -1,0 +1,274 @@
+import {spawn, type ChildProcess} from 'node:child_process';
+import type {Readable} from 'node:stream';
+import {stripVTControlCharacters} from 'node:util';
+import {
+  BoxRenderable,
+  decodePasteBytes,
+  fg,
+  InputRenderable,
+  InputRenderableEvents,
+  ScrollBoxRenderable,
+  StyledText,
+  SyntaxStyle,
+  TextRenderable,
+  type CliRenderer,
+  type KeyEvent,
+  type PasteEvent,
+} from '@opentui/core';
+import {complete} from './complete.ts';
+import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
+import {scrollStyle, type Role, type Theme} from './theme.ts';
+
+const MAX_OUTPUT_CHARS = 50_000;
+const MAX_SUGGESTIONS = 12;
+const PROMPT = '❯ ';
+const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const SPINNER_MS = 80;
+
+interface Entry {
+  text: string;
+  kind: 'command' | 'answer' | Role;
+}
+
+function tokensOf({kind, text}: Entry): Token[] {
+  if (kind === 'command') {
+    return [{text: `\n${PROMPT}`, role: 'muted'}, ...highlightCommand(text)];
+  }
+  if (kind === 'answer') return highlightAnswer(text);
+  return [{text, role: kind}];
+}
+
+export interface CommandPane {
+  view: BoxRenderable;
+  focus(): void;
+  blur(): void;
+}
+
+/**
+ * Reads a command, runs it and shows what it answers. Not a terminal: each
+ * command runs on its own, with no input, so interactive programs do not work.
+ */
+export function createCommandPane(
+  renderer: CliRenderer,
+  theme: Theme,
+  env: NodeJS.ProcessEnv,
+  startCommand: string,
+): CommandPane {
+  const history: string[] = [];
+  let place = 0;
+  let running: ChildProcess | undefined;
+
+  const output = new TextRenderable(renderer, {fg: theme.text});
+  const scroll = new ScrollBoxRenderable(renderer, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 0,
+    ...scrollStyle(theme),
+    stickyScroll: true,
+    stickyStart: 'bottom',
+  });
+  scroll.add(output);
+
+  const suggestions = new TextRenderable(renderer, {
+    visible: false,
+    fg: theme.name,
+    flexShrink: 0,
+  });
+  const syntaxStyle = SyntaxStyle.fromStyles(
+    Object.fromEntries(
+      Object.entries(theme).map(([role, color]) => [role, {fg: color}]),
+    ),
+    renderer.nativeScene,
+  );
+  const input: InputRenderable = new InputRenderable(renderer, {
+    flexGrow: 1,
+    textColor: theme.text,
+    focusedTextColor: theme.text,
+    backgroundColor: 'transparent',
+    focusedBackgroundColor: 'transparent',
+    cursorColor: theme.accent,
+    placeholder: 'aws …',
+    placeholderColor: theme.muted,
+    syntaxStyle,
+    onContentChange: () => {
+      suggestions.visible = false;
+      input.clearAllHighlights();
+      let start = 0;
+      for (const {text, role} of highlightCommand(input.value)) {
+        const end = start + text.length;
+        const styleId = syntaxStyle.getStyleId(role);
+        if (styleId !== null) {
+          input.addHighlightByCharRange({start, end, styleId});
+        }
+        start = end;
+      }
+    },
+  });
+  const line = new BoxRenderable(renderer, {
+    flexDirection: 'row',
+    flexShrink: 0,
+  });
+  const prompt = new TextRenderable(renderer, {
+    content: PROMPT,
+    fg: theme.accent,
+  });
+  line.add(prompt);
+  line.add(input);
+
+  const view = new BoxRenderable(renderer, {
+    border: true,
+    borderStyle: 'rounded',
+    titleColor: theme.value,
+    borderColor: theme.muted,
+    title: ' AWS CLI on Floci ',
+    height: '50%',
+    flexShrink: 0,
+    paddingX: 1,
+  });
+  view.add(scroll);
+  view.add(suggestions);
+  view.add(line);
+
+  const entries: Entry[] = [];
+  const write = (kind: Entry['kind'], text: string) => {
+    if (renderer.isDestroyed) return;
+    const last = entries.at(-1);
+    // An answer arrives in pieces, and is only colored right as a whole.
+    if (last?.kind === kind) last.text += text;
+    else entries.push({kind, text});
+    let size = entries.reduce((sum, entry) => sum + entry.text.length, 0);
+    while (size > MAX_OUTPUT_CHARS && entries.length > 1) {
+      size -= entries.shift()?.text.length ?? 0;
+    }
+    output.content = new StyledText(
+      entries
+        .flatMap(entry =>
+          tokensOf({...entry, text: entry.text.slice(-MAX_OUTPUT_CHARS)}),
+        )
+        .map(token => fg(theme[token.role])(token.text)),
+    );
+  };
+  write('muted', 'Start with:');
+  write('command', startCommand);
+
+  const stop = () => {
+    if (!running?.pid) return;
+    try {
+      // The whole group: one command may start several programs.
+      process.kill(-running.pid);
+    } catch (error) {
+      // It ended by itself and Node has not said so yet. macOS answers EPERM.
+      const code = error instanceof Error && 'code' in error && error.code;
+      if (code !== 'ESRCH' && code !== 'EPERM') throw error;
+    }
+  };
+
+  const run = (command: string) => {
+    // Most answers end the line by themselves.
+    if (!entries.at(-1)?.text.endsWith('\n')) write('text', '\n');
+    write('command', command);
+    write('text', '\n');
+    const child = spawn('/bin/sh', ['-c', command], {
+      env,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    running = child;
+
+    let frame = 0;
+    const spinner = setInterval(() => {
+      frame = (frame + 1) % SPINNER.length;
+      prompt.content = `${SPINNER[frame]} `;
+    }, SPINNER_MS);
+    const finish = () => {
+      clearInterval(spinner);
+      running = undefined;
+      if (!renderer.isDestroyed) prompt.content = PROMPT;
+    };
+
+    let answered = false;
+    const listen = (stream: Readable, kind: Entry['kind']) => {
+      stream.setEncoding('utf8').on('data', (text: string) => {
+        answered = true;
+        write(kind, stripVTControlCharacters(text));
+      });
+    };
+    listen(child.stdout, 'answer');
+    listen(child.stderr, 'wrong');
+    child.on('error', error => {
+      finish();
+      write('wrong', error.message);
+    });
+    child.on('close', (code, signal) => {
+      finish();
+      if (signal) write('value', 'stopped');
+      else if (code) write('wrong', `✘ exit code ${code}`);
+      // Many AWS commands that change something answer nothing.
+      else if (!answered) write('right', '✔ done');
+    });
+  };
+
+  const suggest = async () => {
+    const asked = input.value;
+    const {command, options} = await complete(asked, env);
+    // The person kept typing: this answer is about an older command.
+    if (renderer.isDestroyed || input.value !== asked) return;
+    if (command !== asked) {
+      input.value = command;
+      input.gotoLineEnd();
+    }
+    if (!options.length) return;
+    const more = options.length - MAX_SUGGESTIONS;
+    suggestions.content =
+      options.slice(0, MAX_SUGGESTIONS).join('  ') +
+      (more > 0 ? `  +${more}` : '');
+    suggestions.visible = true;
+  };
+
+  const recall = (step: number) => {
+    place = Math.min(Math.max(place + step, 0), history.length);
+    input.value = history[place] ?? '';
+    input.gotoLineEnd();
+  };
+
+  input.on(InputRenderableEvents.ENTER, () => {
+    const command = input.value.trim();
+    if (!command || running) return;
+    history.push(command);
+    place = history.length;
+    input.value = '';
+    run(command);
+  });
+  input.onKeyDown = (key: KeyEvent) => {
+    if (key.name === 'up') recall(-1);
+    else if (key.name === 'down') recall(1);
+    else if (key.name === 'tab') {
+      suggest().catch((error: unknown) => {
+        write('wrong', `\nCannot complete: ${String(error)}`);
+      });
+    } else if (key.name === 'pageup') scroll.scrollBy(-1, 'viewport');
+    else if (key.name === 'pagedown') scroll.scrollBy(1, 'viewport');
+    else if (key.ctrl && key.name === 'c') stop();
+    else return;
+    key.preventDefault();
+  };
+  input.onPaste = (event: PasteEvent) => {
+    event.preventDefault();
+    // The AWS documentation breaks long commands with a backslash.
+    const text = decodePasteBytes(event.bytes).replace(/\s*\\\r?\n\s*/g, ' ');
+    input.insertText(text);
+  };
+  renderer.once('destroy', stop);
+
+  return {
+    view,
+    focus() {
+      view.borderColor = theme.accent;
+      input.focus();
+    },
+    blur() {
+      view.borderColor = theme.muted;
+      input.blur();
+    },
+  };
+}
