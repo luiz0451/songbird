@@ -380,4 +380,281 @@ export const FLASHCARDS: readonly Flashcard[] = [
         'Amazon DynamoDB global tables is a fully managed, multi-Region, and multi-active database feature that provides easy to use data replication and fast local read and write performance for globally scaled applications.',
     },
   },
+  {
+    id: 'rto-and-rpo',
+    domain: 'resilient',
+    front: 'What do **RTO** and **RPO** measure?',
+    back: 'RTO is how long the system may be down. RPO is how much data may be lost, measured in time.',
+    source: {
+      url: 'https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html',
+      quote:
+        'Use AWS Resilience Hub to continuously validate and track the resilience of your AWS workloads, including whether you are likely to meet your RTO and RPO targets.',
+    },
+  },
+  {
+    id: 'pilot-light-or-warm-standby',
+    domain: 'resilient',
+    front: 'What separates **pilot light** from **warm standby**?',
+    back: 'Warm standby can serve requests now, with less capacity. In pilot light the data is live, and the servers have to be started first.',
+    source: {
+      url: 'https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html',
+      quote:
+        'The warm standby approach involves ensuring that there is a scaled down, but fully functional, copy of your production environment in another Region.',
+    },
+  },
+  {
+    id: 'vault-lock-use',
+    domain: 'secure',
+    front:
+      'Backups must resist even the **root user**. Which feature of AWS Backup?',
+    back: 'AWS Backup Vault Lock, in compliance mode.',
+    source: {
+      url: 'https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html',
+      quote:
+        'If any user (including the root user) attempts to delete a backup or change the lifecycle properties in a locked vault, AWS Backup will deny the operation.',
+    },
+  },
+  {
+    id: 'replication-existing-objects',
+    domain: 'resilient',
+    front:
+      'A replication rule was created today. Are the **old objects** of the bucket copied?',
+    back: 'No, only new and updated ones. For the old ones, run S3 Batch Replication.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html',
+      quote:
+        'Live replication – To automatically replicate new and updated objects as they are written to the source bucket, use live replication.',
+    },
+  },
+  {
+    id: 'sqs-visibility-timeout',
+    domain: 'resilient',
+    front:
+      'A message is processed twice because the work takes long. What do you change in the **SQS queue**?',
+    back: 'The visibility timeout. It must be longer than the work.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html',
+      quote:
+        'This invisibility is controlled by the visibility timeout, which ensures that other consumers cannot process the same message while you are working on it.',
+    },
+  },
+  {
+    id: 'sqs-standard-or-fifo',
+    domain: 'resilient',
+    front: 'When does a queue have to be **FIFO**?',
+    back: 'When the order matters or a duplicate is not accepted. In exchange, the throughput is limited.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html',
+      quote:
+        "Unlike standard queues, FIFO queues don't introduce duplicate messages.",
+    },
+  },
+  {
+    id: 'sns-filter-policy',
+    domain: 'resilient',
+    front:
+      'A subscriber of an **SNS topic** wants only some of the messages. What do you add?',
+    back: 'A filter policy, on its subscription. The publisher does not change.',
+    source: {
+      url: 'https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html',
+      quote:
+        "By default, an Amazon SNS topic subscriber receives every message that's published to the topic.",
+    },
+  },
+  {
+    id: 'dead-letter-queue-use',
+    domain: 'resilient',
+    front:
+      'One message fails every time and keeps coming back. Where should it go?',
+    back: 'To a dead-letter queue, after the number of tries that you choose. The others go on.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html',
+      quote:
+        'Amazon SQS supports dead-letter queues (DLQs), which source queues can target for messages that are not processed successfully.',
+    },
+  },
+  {
+    id: 'lambda-memory-cpu',
+    domain: 'performing',
+    front:
+      'A **Lambda function** is slow because of the CPU. What do you increase?',
+    back: 'The memory. The CPU grows in proportion to it.',
+    source: {
+      url: 'https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html',
+      quote:
+        'Lambda allocates CPU power in proportion to the amount of memory configured.',
+    },
+  },
+  {
+    id: 'lambda-max-time',
+    domain: 'performing',
+    front: 'For how long can a **Lambda function** run?',
+    back: 'For up to 30 minutes, by the documentation of today. The exam may still use the old limit of 15. For hours, use containers or AWS Batch.',
+    source: {
+      url: 'https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html',
+      quote:
+        'For Timeout , set a value between 1 and 1,800 seconds (30 minutes).',
+    },
+  },
+  {
+    id: 'task-role-use',
+    domain: 'secure',
+    front:
+      'The code in an **ECS container** must read a bucket. Which role gets the permission?',
+    back: 'The task role. The task execution role is for ECS itself, to pull the image and write logs.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html',
+      quote:
+        'The task role is required when your application accesses other AWS services, such as Amazon S3.',
+    },
+  },
+  {
+    id: 'fargate-or-ec2',
+    domain: 'cost',
+    front: 'In Amazon ECS, what changes between **Fargate** and **EC2**?',
+    back: 'Who manages the servers. With Fargate, AWS does. With EC2 you do, and you choose the instance and its price model.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html',
+      quote:
+        'AWS Fargate is a technology that you can use with Amazon ECS to run containers without having to manage servers or clusters of Amazon EC2 instances.',
+    },
+  },
+  {
+    id: 'spot-notice',
+    domain: 'cost',
+    front: 'How long before the end does a **Spot Instance** get a warning?',
+    back: 'Two minutes. The work must save its state or be able to start again.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html',
+      quote:
+        'A Spot Instance interruption notice is a warning that is issued two minutes before Amazon EC2 stops or terminates your Spot Instance.',
+    },
+  },
+  {
+    id: 'compute-savings-plan-scope',
+    domain: 'cost',
+    front: 'Which **Savings Plan** also covers Fargate and Lambda?',
+    back: 'The Compute Savings Plan. The EC2 Instance one covers only one instance family in one Region.',
+    source: {
+      url: 'https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html',
+      quote:
+        'Compute Savings Plans provide the most flexibility and prices that are up to 66% off of On-Demand rates.',
+    },
+  },
+  {
+    id: 'elb-health-check-group',
+    domain: 'resilient',
+    front:
+      'A server is running, but the application on it does not answer. Why does the **Auto Scaling group** keep it?',
+    back: 'By default the group only looks at the state of the instance. Turn on the health check of the load balancer.',
+    source: {
+      url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html',
+      quote:
+        'If the instance is in any Amazon EC2 state other than running , or if its status for the status checks becomes impaired , Amazon EC2 Auto Scaling considers the instance to be unhealthy and replaces it.',
+    },
+  },
+  {
+    id: 'license-per-socket',
+    domain: 'cost',
+    front:
+      'A software license is counted **by socket or core**. Which EC2 option?',
+    back: 'A Dedicated Host, which shows the physical server.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html',
+      quote:
+        'Dedicated Hosts provide comprehensive Bring Your Own License (BYOL) support.',
+    },
+  },
+  {
+    id: 'alb-or-nlb',
+    domain: 'performing',
+    front:
+      '**Application** or **Network** Load Balancer: which one for paths, and which for static IP addresses?',
+    back: 'Application for paths, hosts and headers. Network for static addresses, TCP and UDP, and very low latency.',
+    source: {
+      url: 'https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html',
+      quote:
+        'A Network Load Balancer functions at the fourth layer of the Open Systems Interconnection (OSI) model.',
+    },
+  },
+  {
+    id: 'alias-or-cname',
+    domain: 'performing',
+    front:
+      'Which Route 53 record can point the **root of a domain** to a load balancer?',
+    back: 'An alias record. A CNAME is not allowed there.',
+    source: {
+      url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html',
+      quote:
+        'Unlike a CNAME record, you can create an alias record at the top node of a DNS namespace, also known as the zone apex .',
+    },
+  },
+  {
+    id: 'geolocation-or-latency',
+    domain: 'performing',
+    front: 'Content is limited **by country**. Latency or geolocation routing?',
+    back: 'Geolocation. Latency looks for the fastest Region, wherever the user is.',
+    source: {
+      url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html',
+      quote:
+        'You can also use geolocation routing to limit content to only the locations where you have distribution rights.',
+    },
+  },
+  {
+    id: 'gateway-load-balancer-use',
+    domain: 'secure',
+    front:
+      'All the traffic must pass through **firewalls of another vendor**. Which load balancer?',
+    back: 'The Gateway Load Balancer.',
+    source: {
+      url: 'https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html',
+      quote:
+        'Gateway Load Balancers enable you to deploy, scale, and manage virtual appliances, such as firewalls, intrusion detection and prevention systems, and deep packet inspection systems.',
+    },
+  },
+  {
+    id: 'origin-access-control-use',
+    domain: 'secure',
+    front:
+      'Users must reach the files of a bucket **only through CloudFront**. What do you use?',
+    back: 'An origin access control (OAC), with a bucket policy that allows only the distribution.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html',
+      quote: 'OAC helps you secure your origins, such as Amazon S3.',
+    },
+  },
+  {
+    id: 'signed-url-or-cookie',
+    domain: 'secure',
+    front: 'CloudFront **signed URL** or **signed cookies**?',
+    back: 'A URL for one file. Cookies for many files, or when the addresses cannot change.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html',
+      quote:
+        'You want to restrict access to individual files, for example, an installation download for your application.',
+    },
+  },
+  {
+    id: 'cloudfront-certificate-region',
+    domain: 'secure',
+    front: 'In which Region must the ACM **certificate for CloudFront** be?',
+    back: 'In us-east-1 (N. Virginia), wherever the origin is.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html',
+      quote:
+        'To use an ACM certificate with a CloudFront distribution, make sure you request (or import) the certificate in the US East (N. Virginia) Region ( us-east-1 ).',
+    },
+  },
+  {
+    id: 'origin-failover-use',
+    domain: 'resilient',
+    front:
+      'The origin of a **CloudFront distribution** fails. How does it change to another one by itself?',
+    back: 'With an origin group, which has a primary and a secondary origin.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html',
+      quote:
+        'If the primary origin is unavailable, or returns specific HTTP response status codes that indicate a failure, CloudFront automatically switches to the secondary origin.',
+    },
+  },
 ];

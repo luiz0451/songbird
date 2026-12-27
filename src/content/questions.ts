@@ -1295,4 +1295,968 @@ export const QUESTIONS: readonly Question[] = [
         'With Valkey or Redis OSS sorted sets you can move the computational complexity of leaderboards from your application to your cluster.',
     },
   },
+  {
+    id: 'dr-lowest-cost-hours',
+    domain: 'cost',
+    text: 'A company needs a disaster recovery plan in a second Region for an internal application. It may be down for up to 24 hours and may lose up to 12 hours of data. The infrastructure is written in AWS CloudFormation templates.\n\nWhich strategy meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Copy backups to the second Region every few hours, and create the infrastructure from the templates after a disaster',
+        isCorrect: true,
+        why: 'Backup and restore takes hours, which is accepted here, and between disasters only the storage is paid.',
+      },
+      {
+        text: 'Keep the database replicated in the second Region, with the servers turned off',
+        isCorrect: false,
+        why: 'Pilot light also meets the objectives, but pays for a database that runs all the time.',
+      },
+      {
+        text: 'Keep a small copy of the whole application running in the second Region',
+        isCorrect: false,
+        why: 'Warm standby recovers in minutes, which nobody asked for, and pays for servers all the time.',
+      },
+      {
+        text: 'Serve users from both Regions at the same time',
+        isCorrect: false,
+        why: 'Active/active is the most expensive strategy, for a recovery time near zero.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html',
+      quote:
+        'Backup and restore is a suitable approach for mitigating against data loss or corruption.',
+    },
+  },
+  {
+    id: 'backup-many-services',
+    domain: 'resilient',
+    text: 'A company uses Amazon EBS, Amazon RDS, Amazon DynamoDB and Amazon EFS. Each team has its own backup scripts, and some of them stopped working. The company wants one schedule, one retention period, and copies in a second Region.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Create a backup plan in AWS Backup that selects the resources by tag and copies the backups to the second Region',
+        isCorrect: true,
+        why: 'One plan covers all four services, with schedule, retention and copy, and no script.',
+      },
+      {
+        text: 'Write an AWS Lambda function that creates the snapshots of each service on a schedule',
+        isCorrect: false,
+        why: 'The company would write and maintain one more script.',
+      },
+      {
+        text: 'Turn on the automated backups of each service',
+        isCorrect: false,
+        why: 'Each service has its own rules, and there would be no single place for schedule and retention.',
+      },
+      {
+        text: 'Copy all the data to an Amazon S3 bucket with AWS DataSync every night',
+        isCorrect: false,
+        why: 'DataSync moves files and objects. It does not back up databases or volumes.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html',
+      quote:
+        'With AWS Backup, you can automate and consolidate backup tasks that were previously performed service-by-service, without creating custom scripts and manual processes.',
+    },
+  },
+  {
+    id: 'dr-minutes-small-copy',
+    domain: 'resilient',
+    text: 'A company sells tickets online from one Region. If the Region fails, the application must accept requests from another Region within a few minutes, at first with less capacity. Paying for the full capacity twice is not acceptable.\n\nWhich strategy meets the requirements?',
+    options: [
+      {
+        text: 'Warm standby, with a small copy of the application running in the second Region, which grows after the failover',
+        isCorrect: true,
+        why: 'It is fully functional, so it can take requests at once, and costs less than a full copy.',
+      },
+      {
+        text: 'Pilot light, with the data replicated and the application servers turned off',
+        isCorrect: false,
+        why: 'Nothing can serve a request until the servers are started and configured.',
+      },
+      {
+        text: 'Backup and restore, with copies of the backups in the second Region',
+        isCorrect: false,
+        why: 'To create the infrastructure and restore the data takes hours.',
+      },
+      {
+        text: 'Multi-site active/active, with the full capacity in both Regions',
+        isCorrect: false,
+        why: 'It meets the time, but the company refuses to pay for the full capacity twice.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html',
+      quote:
+        'The warm standby approach involves ensuring that there is a scaled down, but fully functional, copy of your production environment in another Region.',
+    },
+  },
+  {
+    id: 'records-nobody-deletes',
+    domain: 'secure',
+    text: 'A financial company must keep transaction records in Amazon S3 for 7 years. By law, nobody can change or delete them in that time, including the root user of the account.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use S3 Object Lock in compliance mode, with a retention period of 7 years',
+        isCorrect: true,
+        why: 'No user can delete a locked version or make the period shorter, not even the root user.',
+      },
+      {
+        text: 'Use S3 Object Lock in governance mode, with a retention period of 7 years',
+        isCorrect: false,
+        why: 'Users with a special permission can remove the lock in this mode.',
+      },
+      {
+        text: 'Turn on versioning and MFA delete',
+        isCorrect: false,
+        why: 'The root user with the MFA device can still delete a version for good.',
+      },
+      {
+        text: 'Use a bucket policy that denies s3:DeleteObject to everyone',
+        isCorrect: false,
+        why: 'Whoever can change the policy can remove the rule.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html',
+      quote:
+        "In compliance mode, a protected object version can't be overwritten or deleted by any user, including the root user in your AWS account.",
+    },
+  },
+  {
+    id: 'replicate-objects-region',
+    domain: 'resilient',
+    text: 'A company has a bucket with 5 million objects in one Region. All of them, and every new one, must also exist in a bucket in another Region.\n\nWhich combination of actions meets the requirements? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Turn on versioning in both buckets, and create a Cross-Region Replication rule',
+        isCorrect: true,
+        why: 'Live replication copies what is written after the rule exists, and needs versioning on both sides.',
+      },
+      {
+        text: 'Run an S3 Batch Replication job for the objects that already exist',
+        isCorrect: true,
+        why: 'The rule does not go back in time. The job copies what was there before it.',
+      },
+      {
+        text: 'Turn on S3 Transfer Acceleration in the first bucket',
+        isCorrect: false,
+        why: 'It makes uploads from far away faster, and copies nothing.',
+      },
+      {
+        text: 'Move the objects to S3 Standard-IA',
+        isCorrect: false,
+        why: 'The class changes the price. The objects stay in the same Region.',
+      },
+      {
+        text: 'Create an S3 lifecycle rule that moves the objects to the second bucket',
+        isCorrect: false,
+        why: 'A lifecycle rule changes the class or deletes. It does not move objects to another bucket.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html',
+      quote:
+        'To replicate existing objects from the source bucket to one or more destination buckets on demand, use S3 Batch Replication.',
+    },
+  },
+  {
+    id: 'orders-lost-in-peaks',
+    domain: 'resilient',
+    text: 'A web application sends each order directly to a group of processing servers over HTTP. In sales, the servers cannot keep up and some orders are lost. An order may be processed some minutes later, and none can be lost.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Send the orders to an Amazon SQS queue, and let the servers take them and delete each one after processing',
+        isCorrect: true,
+        why: 'The queue keeps the orders until a server has finished them, whatever the speed of the servers.',
+      },
+      {
+        text: 'Send the orders to an Amazon SNS topic with the servers as HTTP subscribers',
+        isCorrect: false,
+        why: 'A topic pushes at once. Servers that are overloaded would still refuse the orders.',
+      },
+      {
+        text: 'Put an Application Load Balancer in front of the processing servers',
+        isCorrect: false,
+        why: 'It spreads the requests, and keeps none of them when all the servers are busy.',
+      },
+      {
+        text: 'Use larger instances for the processing servers',
+        isCorrect: false,
+        why: 'It moves the limit, and a larger peak would lose orders again.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html',
+      quote:
+        'This invisibility is controlled by the visibility timeout, which ensures that other consumers cannot process the same message while you are working on it.',
+    },
+  },
+  {
+    id: 'one-event-many-systems',
+    domain: 'resilient',
+    text: 'When an order is paid, four systems must know. Each one works at its own speed, and may be down for some minutes without losing orders. One of them only wants orders above 1,000 dollars. The checkout must send one message only.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Publish to an Amazon SNS topic with one Amazon SQS queue for each system, and a filter policy on one subscription',
+        isCorrect: true,
+        why: 'Each system has its own copy that waits for it, and the filter leaves out what the fourth does not want.',
+      },
+      {
+        text: 'Send to one Amazon SQS queue that the four systems read',
+        isCorrect: false,
+        why: 'A message is deleted by the first system that finishes it, so the others would not see it.',
+      },
+      {
+        text: 'Publish to an Amazon SNS topic with the four systems as HTTP subscribers',
+        isCorrect: false,
+        why: 'A system that is down for longer than the retries would lose the message.',
+      },
+      {
+        text: 'Send to four Amazon SQS queues from the checkout',
+        isCorrect: false,
+        why: 'The checkout would send four messages, and would change with each new system.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html',
+      quote:
+        'To receive only a subset of the messages, a subscriber must assign a filter policy to the topic subscription.',
+    },
+  },
+  {
+    id: 'payments-in-order',
+    domain: 'resilient',
+    text: 'A bank application puts deposits and withdrawals in a queue. The operations of one account must be processed in the order in which they arrive, and none can be processed twice. Different accounts can be processed at the same time.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'An Amazon SQS FIFO queue, with the account number as the message group ID',
+        isCorrect: true,
+        why: 'The order is kept inside each group, and different groups are processed in parallel.',
+      },
+      {
+        text: 'An Amazon SQS FIFO queue, with the same message group ID for all the messages',
+        isCorrect: false,
+        why: 'The order would be right, but only one operation at a time would be processed in the whole bank.',
+      },
+      {
+        text: 'An Amazon SQS standard queue, with a longer visibility timeout',
+        isCorrect: false,
+        why: 'A standard queue may deliver out of order and more than once.',
+      },
+      {
+        text: 'An Amazon SNS standard topic, with one subscription for each account',
+        isCorrect: false,
+        why: 'It does not keep the order, and the subscriptions would change with each account.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queues.html',
+      quote:
+        'Additionally, FIFO queues support message groups that allow multiple ordered message groups within a single queue.',
+    },
+  },
+  {
+    id: 'approval-takes-days',
+    domain: 'resilient',
+    text: 'A company automates its refunds. The process checks the order, asks a manager for approval, which can take days, returns the money, and sends an email. If one step fails it must be tried again, and the team must see where each refund is.\n\nWhich solution meets the requirements with the **LEAST** development effort?',
+    options: [
+      {
+        text: 'An AWS Step Functions standard workflow that calls each step and waits for the approval',
+        isCorrect: true,
+        why: 'It keeps the state, retries, waits for up to one year, and shows each execution.',
+      },
+      {
+        text: 'One AWS Lambda function that runs all the steps and waits for the manager',
+        isCorrect: false,
+        why: 'A function runs for minutes, and not for days.',
+      },
+      {
+        text: 'An Amazon SQS queue between each step, with an application that tracks the state',
+        isCorrect: false,
+        why: 'It works, but the team would write the state, the retries and the screen.',
+      },
+      {
+        text: 'An Amazon EventBridge rule that starts all the steps at the same time',
+        isCorrect: false,
+        why: 'The steps depend on each other, and a rule does not keep their state.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html',
+      quote:
+        'With AWS Step Functions, you can create workflows, also called State machines , to build distributed applications, automate processes, orchestrate microservices, and create data and machine learning pipelines.',
+    },
+  },
+  {
+    id: 'broker-with-amqp',
+    domain: 'resilient',
+    text: 'A company moves an application to AWS. Its parts exchange messages through RabbitMQ, over AMQP. The company wants a managed service and has no time to change the code.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Amazon MQ for RabbitMQ',
+        isCorrect: true,
+        why: 'It is a managed broker with the same protocol, so the application only changes the address.',
+      },
+      {
+        text: 'Amazon SQS',
+        isCorrect: false,
+        why: 'It has its own API. The code that sends and receives messages would be rewritten.',
+      },
+      {
+        text: 'Amazon SNS',
+        isCorrect: false,
+        why: 'It has its own API too, and pushes messages instead of keeping them in queues.',
+      },
+      {
+        text: 'RabbitMQ on Amazon EC2 instances in an Auto Scaling group',
+        isCorrect: false,
+        why: 'The code would not change, but the company would manage the servers and the broker.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html',
+      quote:
+        'You can create a new Amazon MQ broker using industry standard messaging protocols, or migrate existing message brokers to Amazon MQ without rewriting messaging code.',
+    },
+  },
+  {
+    id: 'containers-without-servers',
+    domain: 'performing',
+    text: 'A company has a web application in Docker containers. It must run on AWS all the time and grow with the traffic. The team does not want to manage servers, and does not use Kubernetes.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Amazon ECS with the AWS Fargate launch type, behind an Application Load Balancer, with service auto scaling',
+        isCorrect: true,
+        why: 'Fargate runs the containers with no instances to patch or scale.',
+      },
+      {
+        text: 'Amazon ECS with the Amazon EC2 launch type, in an Auto Scaling group',
+        isCorrect: false,
+        why: 'The team would still manage the instances of the cluster.',
+      },
+      {
+        text: 'Amazon EKS with self-managed nodes',
+        isCorrect: false,
+        why: 'It adds Kubernetes, which the team does not use, and servers to manage.',
+      },
+      {
+        text: 'Docker installed on Amazon EC2 instances with a user data script',
+        isCorrect: false,
+        why: 'The team would manage the servers, and also how the containers are placed and replaced.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html',
+      quote:
+        'AWS Fargate is a technology that you can use with Amazon ECS to run containers without having to manage servers or clusters of Amazon EC2 instances.',
+    },
+  },
+  {
+    id: 'function-overloads-database',
+    domain: 'resilient',
+    text: 'An AWS Lambda function reads an Amazon SQS queue and writes to a database that accepts few connections. When many messages arrive, hundreds of copies of the function run, and the database fails. The messages can wait.\n\nWhich change solves the problem with the **LEAST** effort?',
+    options: [
+      {
+        text: 'Set a reserved concurrency for the function that the database can bear',
+        isCorrect: true,
+        why: 'It is a maximum of copies at the same time. The other messages wait in the queue.',
+      },
+      {
+        text: 'Set a provisioned concurrency for the function',
+        isCorrect: false,
+        why: 'It keeps copies ready to start. It does not limit how many run.',
+      },
+      {
+        text: 'Increase the timeout of the function',
+        isCorrect: false,
+        why: 'The same number of copies would run, for longer.',
+      },
+      {
+        text: 'Replace the queue with an Amazon SNS topic',
+        isCorrect: false,
+        why: 'A topic pushes everything at once, and nothing would wait.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html',
+      quote:
+        'Reserved concurrency – This sets both the maximum and minimum number of concurrent instances allocated to your Event Function.',
+    },
+  },
+  {
+    id: 'job-of-two-hours',
+    domain: 'cost',
+    text: 'Every night, a company runs hundreds of independent jobs in containers. Each one takes about two hours, and can start again if it is interrupted. The company does not want to manage the scheduling or the servers.\n\nWhich solution meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'AWS Batch, with a compute environment of Spot Instances',
+        isCorrect: true,
+        why: 'It queues the jobs, starts the instances that they need, and uses spare capacity at a lower price.',
+      },
+      {
+        text: 'One AWS Lambda function for each job',
+        isCorrect: false,
+        why: 'A job of two hours is longer than a function can run.',
+      },
+      {
+        text: 'An Auto Scaling group of On-Demand Instances that runs all day',
+        isCorrect: false,
+        why: 'The company would pay for the day, at the full price, and write the scheduling.',
+      },
+      {
+        text: 'Amazon ECS services on AWS Fargate, always on',
+        isCorrect: false,
+        why: 'A service keeps containers running. The jobs only exist at night.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/batch/latest/userguide/what-is-batch.html',
+      quote:
+        'AWS Batch helps you to run batch computing workloads on the AWS Cloud.',
+    },
+  },
+  {
+    id: 'kubernetes-to-aws',
+    domain: 'performing',
+    text: 'A company runs its applications on Kubernetes in a data center, with many configuration files and tools of the Kubernetes community. It wants to move to AWS, keep those files and tools, and stop managing the control plane.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Amazon EKS',
+        isCorrect: true,
+        why: 'It is Kubernetes with a managed control plane, so the same files and tools work.',
+      },
+      {
+        text: 'Amazon ECS on AWS Fargate',
+        isCorrect: false,
+        why: 'ECS is not Kubernetes. The configuration would be written again.',
+      },
+      {
+        text: 'Kubernetes installed on Amazon EC2 instances',
+        isCorrect: false,
+        why: 'The files would work, but the company would still manage the control plane.',
+      },
+      {
+        text: 'AWS Lambda with container images',
+        isCorrect: false,
+        why: 'The applications would have to become functions that start from events.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html',
+      quote:
+        'Amazon Elastic Kubernetes Service (EKS) provides a fully managed Kubernetes service that eliminates the complexity of operating Kubernetes clusters.',
+    },
+  },
+  {
+    id: 'function-slow-first-call',
+    domain: 'performing',
+    text: 'An API runs on AWS Lambda behind Amazon API Gateway. Most calls answer in 50 milliseconds, but the first ones after a quiet period take several seconds, while the function loads its libraries. The peak is at 9:00 on working days, and every call must be fast.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use provisioned concurrency, scheduled to grow before 9:00',
+        isCorrect: true,
+        why: 'The copies are initialized before the calls arrive, so there is no cold start.',
+      },
+      {
+        text: 'Use reserved concurrency',
+        isCorrect: false,
+        why: 'It keeps room for the function, but does not initialize the copies.',
+      },
+      {
+        text: 'Increase the timeout of the function',
+        isCorrect: false,
+        why: 'The first call would be as slow as before.',
+      },
+      {
+        text: 'Put an Amazon SQS queue in front of the function',
+        isCorrect: false,
+        why: 'The caller of an API waits for the answer, and a queue would make it wait more.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html',
+      quote:
+        'Provisioned concurrency is useful for reducing cold start latencies for functions and designed to make functions available with double-digit millisecond response times.',
+    },
+  },
+  {
+    id: 'scale-with-average-cpu',
+    domain: 'performing',
+    text: 'A web application runs on Amazon EC2 instances in an Auto Scaling group. The traffic changes during the day with no fixed time. The company wants the average CPU to stay near 50%, with the simplest configuration.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'A target tracking scaling policy on the average CPU, with a target of 50%',
+        isCorrect: true,
+        why: 'The group creates the alarms and adds or removes instances to stay near the value.',
+      },
+      {
+        text: 'A scheduled action that adds instances at noon',
+        isCorrect: false,
+        why: 'The traffic has no fixed time.',
+      },
+      {
+        text: 'A step scaling policy with an alarm for each level of CPU',
+        isCorrect: false,
+        why: 'It can work, but the company would design and maintain each alarm and step.',
+      },
+      {
+        text: 'A larger instance type, with a fixed number of instances',
+        isCorrect: false,
+        why: 'It would be too much at some hours and too little at others.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html',
+      quote:
+        'A target tracking scaling policy automatically scales the capacity of your Auto Scaling group based on a target metric value.',
+    },
+  },
+  {
+    id: 'cheapest-interruptible-job',
+    domain: 'cost',
+    text: 'A company processes satellite images on Amazon EC2 instances. Each image takes some minutes and is processed again if something fails. The work has no deadline.\n\nWhich purchase option has the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Spot Instances',
+        isCorrect: true,
+        why: 'The work accepts interruptions, so it can use spare capacity at a large discount.',
+      },
+      {
+        text: 'On-Demand Instances',
+        isCorrect: false,
+        why: 'They are never taken back, and cost more. The work does not need that.',
+      },
+      {
+        text: 'Standard Reserved Instances for three years',
+        isCorrect: false,
+        why: 'They pay for a steady use, and this work comes and goes.',
+      },
+      {
+        text: 'Dedicated Hosts',
+        isCorrect: false,
+        why: 'They are for licenses and compliance, at the highest price.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html',
+      quote:
+        'Spot Instances are a cost-effective choice if you can be flexible about when your applications run and if your applications can be interrupted.',
+    },
+  },
+  {
+    id: 'scale-by-queue-size',
+    domain: 'performing',
+    text: 'Amazon EC2 instances in an Auto Scaling group convert videos that wait in an Amazon SQS queue. The group scales by CPU. The CPU is always high, even with few videos, and at other times thousands of videos wait for hours.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'Scale by the number of messages in the queue for each instance',
+        isCorrect: true,
+        why: 'This number says how much work each instance has waiting, which is what the company wants to keep low.',
+      },
+      {
+        text: 'Scale by the network traffic of the instances',
+        isCorrect: false,
+        why: 'It does not say how many videos are waiting.',
+      },
+      {
+        text: 'Increase the visibility timeout of the queue',
+        isCorrect: false,
+        why: 'It avoids that a video is converted twice. The videos would wait as long as before.',
+      },
+      {
+        text: 'Scale by CPU, with a lower target',
+        isCorrect: false,
+        why: 'The CPU does not follow the size of the queue, so the group would grow for the wrong reason.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html',
+      quote:
+        'You can scale your Auto Scaling group in response to changes in system load in an Amazon Simple Queue Service (Amazon SQS) queue.',
+    },
+  },
+  {
+    id: 'steady-and-changing-compute',
+    domain: 'cost',
+    text: 'A company has a steady use of compute for the next three years. Today it runs on Amazon EC2. In the next months, part of it will change instance family, and part will move to AWS Fargate and AWS Lambda.\n\nWhich option gives a discount during all the changes?',
+    options: [
+      {
+        text: 'A Compute Savings Plan',
+        isCorrect: true,
+        why: 'The commitment is in dollars per hour, and applies to any family and Region, and to Fargate and Lambda.',
+      },
+      {
+        text: 'An EC2 Instance Savings Plan',
+        isCorrect: false,
+        why: 'The discount is larger, but only for one family in one Region, and not for Fargate or Lambda.',
+      },
+      {
+        text: 'Standard Reserved Instances',
+        isCorrect: false,
+        why: 'They are tied to an instance family, and do not cover Fargate or Lambda.',
+      },
+      {
+        text: 'Spot Instances for all the workloads',
+        isCorrect: false,
+        why: 'They can be interrupted at any moment, and nothing says that these workloads accept it.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html',
+      quote: 'They also apply to your Fargate and Lambda usage.',
+    },
+  },
+  {
+    id: 'peak-known-hour',
+    domain: 'performing',
+    text: 'The employees of a company open an internal application at 8:00 on working days. It runs in an Auto Scaling group with target tracking by CPU. From 8:00 to 8:20 it is slow, while new instances start.\n\nWhich solution solves the problem at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Add a scheduled action that increases the capacity before 8:00 on working days',
+        isCorrect: true,
+        why: 'The hour is known, so the instances are ready when the employees arrive.',
+      },
+      {
+        text: 'Increase the minimum capacity of the group to the size of the peak',
+        isCorrect: false,
+        why: 'It solves the problem, and pays for the peak all day and on weekends.',
+      },
+      {
+        text: 'Lower the CPU target',
+        isCorrect: false,
+        why: 'The instances would still start only after the load arrives.',
+      },
+      {
+        text: 'Shorten the health check grace period',
+        isCorrect: false,
+        why: 'The instances could be replaced before they finish starting, and would not start faster.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html',
+      quote:
+        'With scheduled scaling, you can set up automatic scaling for your application based on predictable load changes.',
+    },
+  },
+  {
+    id: 'route-by-url-path',
+    domain: 'performing',
+    text: 'A company divides its site into services. Requests to `/orders` must go to one group of containers, and requests to `/catalog` to another. Both use the same domain over HTTPS.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'An Application Load Balancer, with a rule by path for each target group',
+        isCorrect: true,
+        why: 'It reads the HTTP request, and sends each path to its group with one load balancer.',
+      },
+      {
+        text: 'A Network Load Balancer, with a listener for each service',
+        isCorrect: false,
+        why: 'It works at the connection level, and does not see the path.',
+      },
+      {
+        text: 'Amazon Route 53, with a record for each path',
+        isCorrect: false,
+        why: 'DNS only knows the name, and never the path.',
+      },
+      {
+        text: 'An Amazon EC2 instance with a proxy that reads the path',
+        isCorrect: false,
+        why: 'It works, but the company would manage the server and its failures.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html',
+      quote:
+        'An Application Load Balancer functions at the application layer, the seventh layer of the Open Systems Interconnection (OSI) model.',
+    },
+  },
+  {
+    id: 'send-users-to-reserve-site',
+    domain: 'resilient',
+    text: 'An application runs behind an Application Load Balancer in one Region. When it is down, users must see a static page hosted in Amazon S3, with no manual work.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use Amazon Route 53 failover records, with a health check on the primary, and the static site as the secondary',
+        isCorrect: true,
+        why: 'Route 53 answers with the secondary while the primary is not healthy.',
+      },
+      {
+        text: 'Use Amazon Route 53 weighted records, with 50% for each one',
+        isCorrect: false,
+        why: 'Half of the users would see the static page when everything is fine.',
+      },
+      {
+        text: 'Use Amazon Route 53 latency records for both',
+        isCorrect: false,
+        why: 'The answer depends on the network, and the static page could be the fastest.',
+      },
+      {
+        text: 'Use a simple record, and change it when the application is down',
+        isCorrect: false,
+        why: 'Someone would have to notice and change the record.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html',
+      quote:
+        'Failover routing policy – Use when you want to configure active-passive failover.',
+    },
+  },
+  {
+    id: 'fixed-address-tcp-millions',
+    domain: 'performing',
+    text: 'A payment service receives millions of TCP connections with very low latency. The banks that call it only allow fixed IP addresses in their firewalls.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'A Network Load Balancer with an Elastic IP address in each Availability Zone',
+        isCorrect: true,
+        why: 'It works with TCP, takes millions of requests per second, and its addresses do not change.',
+      },
+      {
+        text: 'An Application Load Balancer',
+        isCorrect: false,
+        why: 'It works with HTTP, and its IP addresses change.',
+      },
+      {
+        text: 'A Gateway Load Balancer',
+        isCorrect: false,
+        why: 'It sends traffic through firewalls and other appliances. It does not publish an application.',
+      },
+      {
+        text: 'Amazon Route 53 multivalue answers with the addresses of the instances',
+        isCorrect: false,
+        why: 'The addresses would change each time that an instance is replaced.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html',
+      quote:
+        'Each load balancer node in the Availability Zone uses this network interface to get a static IP address.',
+    },
+  },
+  {
+    id: 'nearest-region-latency',
+    domain: 'performing',
+    text: 'A company runs the same application in three Regions, each one behind its own Application Load Balancer. Each user should reach the Region that answers fastest.\n\nWhich Amazon Route 53 configuration meets the requirement?',
+    options: [
+      {
+        text: 'Latency records, one for each Region',
+        isCorrect: true,
+        why: 'Route 53 answers with the Region that has the lowest latency for the user.',
+      },
+      {
+        text: 'Geolocation records, one for each continent',
+        isCorrect: false,
+        why: 'They decide by where the user is, and the closest place on the map is not always the fastest.',
+      },
+      {
+        text: 'Weighted records with the same weight',
+        isCorrect: false,
+        why: 'Each user would go to any Region, by chance.',
+      },
+      {
+        text: 'A failover record for each Region',
+        isCorrect: false,
+        why: 'Failover has one primary, and the others only answer when it is down.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html',
+      quote:
+        'Latency routing policy – Use when you have resources in multiple AWS Regions and you want to route traffic to the Region that provides the best latency.',
+    },
+  },
+  {
+    id: 'domain-root-to-load-balancer',
+    domain: 'cost',
+    text: 'A company has the hosted zone `example.com` in Amazon Route 53. Users who type `example.com`, with no `www`, must reach an Application Load Balancer.\n\nWhich record should a solutions architect create?',
+    options: [
+      {
+        text: 'An alias A record for `example.com` that points to the load balancer',
+        isCorrect: true,
+        why: 'An alias works at the root of the domain, and follows the addresses of the load balancer when they change.',
+      },
+      {
+        text: 'A CNAME record for `example.com` that points to the name of the load balancer',
+        isCorrect: false,
+        why: 'DNS does not allow a CNAME at the root of a domain.',
+      },
+      {
+        text: 'An A record for `example.com` with the current IP addresses of the load balancer',
+        isCorrect: false,
+        why: 'These addresses change, and the record would stop working.',
+      },
+      {
+        text: 'An MX record for `example.com` that points to the load balancer',
+        isCorrect: false,
+        why: 'MX is for mail servers.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html',
+      quote:
+        'Unlike a CNAME record, you can create an alias record at the top node of a DNS namespace, also known as the zone apex .',
+    },
+  },
+  {
+    id: 'static-site-worldwide',
+    domain: 'performing',
+    text: 'A company hosts a site of static files in an Amazon S3 bucket in one Region. Users on other continents say that it is slow. The bucket must not be public.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Use Amazon CloudFront with the bucket as the origin and an origin access control, and allow only the distribution in the bucket policy',
+        isCorrect: true,
+        why: 'The files are kept close to the users, and nobody reaches the bucket directly.',
+      },
+      {
+        text: 'Copy the bucket to several Regions, and use Amazon Route 53 latency routing',
+        isCorrect: false,
+        why: 'It makes more buckets to manage and to keep the same, and they would have to be public for the users.',
+      },
+      {
+        text: 'Use AWS Global Accelerator in front of the bucket',
+        isCorrect: false,
+        why: 'Its endpoints are load balancers, instances and IP addresses, and not buckets. It keeps no copies.',
+      },
+      {
+        text: 'Turn on S3 Transfer Acceleration',
+        isCorrect: false,
+        why: 'It is made for long transfers with a bucket, mainly uploads, and keeps no copies for the users.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html',
+      quote:
+        'CloudFront provides two ways to send authenticated requests to an Amazon S3 origin: origin access control (OAC) and origin access identity (OAI).',
+    },
+  },
+  {
+    id: 'udp-game-two-addresses',
+    domain: 'performing',
+    text: 'An online game uses UDP, with servers behind Network Load Balancers in two Regions. Players on other continents have a high and unstable latency. The game must use fixed IP addresses, and change Region in seconds when one fails.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'AWS Global Accelerator, with the load balancers of both Regions as endpoints',
+        isCorrect: true,
+        why: 'It gives static addresses, takes UDP at the edge, and stops using a Region that is not healthy.',
+      },
+      {
+        text: 'Amazon CloudFront, with the load balancers as origins',
+        isCorrect: false,
+        why: 'CloudFront serves HTTP and HTTPS, and not a game over UDP.',
+      },
+      {
+        text: 'Amazon Route 53 latency routing to the load balancers',
+        isCorrect: false,
+        why: 'The players would still cross the internet, and would keep the old address until the TTL ends.',
+      },
+      {
+        text: 'A larger Network Load Balancer in each Region',
+        isCorrect: false,
+        why: 'The problem is the path between the players and the Region.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html',
+      quote:
+        'By default, Global Accelerator provides you with static IP addresses that you associate with your accelerator.',
+    },
+  },
+  {
+    id: 'videos-for-subscribers',
+    domain: 'secure',
+    text: 'A company delivers video lessons through Amazon CloudFront. Each lesson is made of hundreds of small files. Only users with a paid subscription can watch, and the addresses of the files must not change.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use CloudFront signed cookies',
+        isCorrect: true,
+        why: 'One cookie gives access to many files, and their addresses stay the same.',
+      },
+      {
+        text: 'Use a CloudFront signed URL for each file',
+        isCorrect: false,
+        why: 'It would sign hundreds of addresses for each lesson, and change all of them.',
+      },
+      {
+        text: 'Use CloudFront geographic restrictions',
+        isCorrect: false,
+        why: 'They decide by country, and not by who paid.',
+      },
+      {
+        text: 'Use a public bucket with names that are hard to guess',
+        isCorrect: false,
+        why: 'Whoever gets an address could watch and share it.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html',
+      quote:
+        "You want to provide access to multiple restricted files, for example, all of the files for a video in HLS format or all of the files in the subscribers' area of website.",
+    },
+  },
+  {
+    id: 'cheaper-downloads-from-s3',
+    domain: 'cost',
+    text: 'A company serves the same large files from Amazon S3 to users around the world. Most of its bill is data transfer from Amazon S3 to the internet. The files change once a month.\n\nWhich solution reduces the cost the **MOST**?',
+    options: [
+      {
+        text: 'Serve the files through Amazon CloudFront, with a long time in the cache',
+        isCorrect: true,
+        why: 'Most downloads are answered at the edge, and the transfer from Amazon S3 to CloudFront is free.',
+      },
+      {
+        text: 'Move the files to S3 Standard-IA',
+        isCorrect: false,
+        why: 'The storage would cost less, but each download would add a retrieval fee.',
+      },
+      {
+        text: 'Copy the files to a bucket in each Region',
+        isCorrect: false,
+        why: 'It adds storage and replication, and the transfer to the internet is still paid.',
+      },
+      {
+        text: 'Create a gateway endpoint for Amazon S3',
+        isCorrect: false,
+        why: 'It is for resources in a VPC, and not for users on the internet.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html',
+      quote:
+        'If the content is already in the edge location with the lowest latency, CloudFront delivers it immediately.',
+    },
+  },
+  {
+    id: 'change-header-at-edge',
+    domain: 'performing',
+    text: 'A site uses Amazon CloudFront and receives millions of requests per second. Each request must have one header added, by a few lines of JavaScript that use no network. The latency must almost not change, at the lowest cost.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'CloudFront Functions',
+        isCorrect: true,
+        why: 'They are made for light and short code at the edge, with a very large number of requests.',
+      },
+      {
+        text: 'Lambda@Edge',
+        isCorrect: false,
+        why: 'It can do it, but costs more and is made for longer work or several network calls.',
+      },
+      {
+        text: 'AWS Lambda behind Amazon API Gateway in one Region',
+        isCorrect: false,
+        why: 'Every request would travel to the Region.',
+      },
+      {
+        text: 'A proxy on Amazon EC2 instances in each Region',
+        isCorrect: false,
+        why: 'The company would manage servers, and each request would take a longer path.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html',
+      quote:
+        'CloudFront Functions is ideal for lightweight, short-running functions for the following use cases:',
+    },
+  },
 ];

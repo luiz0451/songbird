@@ -681,4 +681,525 @@ A new page asks by another attribute, and someone solves it with a Scan. It work
     ],
     cards: ['gsi-or-lsi', 'dax-use', 'dynamodb-on-demand', 'global-tables-use'],
   },
+  {
+    id: 'recover-from-disaster',
+    tasks: ['1.3', '2.2'],
+    title: 'Disaster recovery and backup',
+    note: `**The system**
+
+Multi-AZ keeps the shop open when one zone fails. It does not help when somebody deletes the data, or when the whole Region is out. That needs a **copy**, and a plan to use it.
+
+\`\`\`
+      last copy            disaster             shop works again
+----------|--------------------X------------------------|------> time
+          |<----- RPO -------->|<-------- RTO --------->|
+            data that is lost      time that it is down
+\`\`\`
+
+- **RPO** is the recovery point objective: how much data you accept to lose.
+- **RTO** is the recovery time objective: how long you accept to be down.
+
+**The four strategies**
+
+| Strategy | In the other Region | RTO | Cost |
+|---|---|---|---|
+| Backup and restore | Only the copies | Hours | Lowest |
+| Pilot light | The data is live, the servers are off | Tens of minutes | Low |
+| Warm standby | Everything is on, in a small size | Minutes | Medium |
+| Multi-site active/active | Everything is on and serves customers | Near zero | Highest |
+
+**How to decide**
+
+1. Read the RTO and the RPO in the question.
+2. Take the **cheapest** strategy that meets both. A better one is a wrong answer when the question asks for the lowest cost.
+3. Between pilot light and warm standby, ask: can it serve a request right now? Only warm standby can.
+
+**The tools**
+
+| Need | Use |
+|---|---|
+| Backups of many services, with one schedule and copies to other Regions and accounts | AWS Backup |
+| Backups that nobody can delete | AWS Backup Vault Lock, in compliance mode |
+| Objects that nobody can delete | S3 Object Lock, in compliance mode |
+| Undo a deletion of an object | S3 Versioning |
+| Objects in another Region | S3 Cross-Region Replication |
+| Servers copied all the time, on premises or in AWS | AWS Elastic Disaster Recovery |
+| A relational database in another Region | A cross-Region read replica, or Aurora Global Database |
+
+**Clues in the exam**
+
+- "RTO of 24 hours", "lowest cost": backup and restore.
+- "Core systems always running", "scale up after a disaster": warm standby.
+- "Not even the root user can delete": compliance mode. Governance mode has exceptions.
+- "Objects that already exist" and replication: S3 Batch Replication.
+
+**Same decision, other systems**
+
+- An internal wiki: backup and restore.
+- An online bank: warm standby or active/active.
+- A clinic with records kept by law: Object Lock, and AWS Backup for the databases.
+
+**Where it goes wrong**
+
+Replication is taken for a backup. It also copies a mistake. Versioning keeps the way back, and the lab uses both.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html',
+        quote:
+          'The warm standby approach involves ensuring that there is a scaled down, but fully functional, copy of your production environment in another Region.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html',
+        quote:
+          'AWS Backup is a fully managed service that makes it easy to centralize and automate data protection across AWS services, in the cloud, and on premises.',
+      },
+    ],
+    probe: ['dr-lowest-cost-hours', 'backup-many-services'],
+    lab: 'dr-1',
+    practice: [
+      'dr-minutes-small-copy',
+      'records-nobody-deletes',
+      'replicate-objects-region',
+    ],
+    cards: [
+      'rto-and-rpo',
+      'pilot-light-or-warm-standby',
+      'vault-lock-use',
+      'replication-existing-objects',
+    ],
+  },
+  {
+    id: 'decouple-with-messages',
+    tasks: ['2.1'],
+    title: 'Queue, topic, event bus or workflow',
+    note: `**The system**
+
+At first the checkout called billing, shipping and email, one after the other. When email was slow, the customer waited. When shipping was down, the sale was lost. Now the checkout says what happened, once, and goes on.
+
+\`\`\`
+                               +--> queue: billing  --> billing servers
+checkout --> topic: orders ----+
+                               +--> queue: shipping --> shipping servers
+                               |      (only physical products)
+                               +--> email
+\`\`\`
+
+The parts no longer need to be up at the same time, or work at the same speed.
+
+**How to decide**
+
+| Need | Use |
+|---|---|
+| One consumer does the work later, at its own speed | Amazon SQS |
+| Many receivers of the same message, at once | Amazon SNS |
+| Route events by their content, from AWS services or partners | Amazon EventBridge |
+| Steps in order, with decisions, retries and waiting | AWS Step Functions |
+| An application that already uses AMQP, MQTT or JMS | Amazon MQ |
+| Many readers of a stream that can read again | Amazon Kinesis Data Streams |
+
+A topic and a queue work together. One topic with one queue for each system is **fan-out**: every system has its own copy, and none is lost when a system is down.
+
+**The queue**
+
+- A consumer **takes** a message, works, and **deletes** it. In between, the **visibility timeout** hides it from the others.
+- If the work takes longer than that, another consumer gets the same message.
+- A message that always fails goes to a **dead-letter queue** after a number of tries.
+- **Long polling** waits for up to 20 seconds for a message, and makes fewer empty requests.
+- A message stays for 4 days by default, and for up to 14.
+
+| | Standard | FIFO |
+|---|---|---|
+| Order | Best effort | Kept inside each message group |
+| Delivery | At least once, may repeat | No duplicates |
+| Throughput | Nearly unlimited | Limited |
+
+FIFO is first in, first out.
+
+**Clues in the exam**
+
+- "Decouple", "absorb the peaks", "no order may be lost": SQS between the parts.
+- "Processed twice": a longer visibility timeout, or a FIFO queue.
+- "Human approval", "several steps": Step Functions.
+- "Migrate without rewriting the messaging code": Amazon MQ.
+
+**Same decision, other systems**
+
+- A site that converts videos: a queue, and servers that grow with its size.
+- A hospital where one exam result goes to the doctor, the patient and the archive: fan-out.
+- A loan that waits for a manager: a workflow.
+
+**Where it goes wrong**
+
+The queue exists, and nobody subscribed it to the topic. Or it gets everything, including what it should ignore. The lab has both.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queues.html',
+        quote:
+          'The order in which messages are sent and received is strictly preserved and a message is delivered once and remains unavailable until a consumer processes and deletes it.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html',
+        quote:
+          'Amazon EventBridge is a serverless service that uses events to connect application components together, making it easier for you to build scalable event-driven applications.',
+      },
+    ],
+    probe: ['orders-lost-in-peaks', 'one-event-many-systems'],
+    lab: 'msg-1',
+    practice: ['payments-in-order', 'approval-takes-days', 'broker-with-amqp'],
+    cards: [
+      'sqs-visibility-timeout',
+      'sqs-standard-or-fifo',
+      'sns-filter-policy',
+      'dead-letter-queue-use',
+    ],
+  },
+  {
+    id: 'functions-and-containers',
+    tasks: ['2.1', '3.2', '4.2'],
+    title: 'Lambda and containers',
+    note: `**The system**
+
+Not every part of the shop needs a server that waits all day.
+
+\`\`\`
+photo uploaded --> queue --> function: resize       AWS Lambda
+                              runs for seconds, only when there is work
+
+customer --> load balancer --> containers: catalog  Amazon ECS on
+                              always on              AWS Fargate
+
+every night --> job: recommendations, 2 hours       AWS Batch
+\`\`\`
+
+**How to decide**
+
+| The work | Runs on |
+|---|---|
+| Short, starts from an event, comes and goes | AWS Lambda |
+| A container that is always on, with no servers to manage | Amazon ECS on AWS Fargate |
+| The same, for a team that uses Kubernetes | Amazon EKS |
+| Containers that need a GPU, or steady and large use | Amazon ECS or EKS on EC2 instances |
+| Many batch jobs that may take hours | AWS Batch |
+| Control of the operating system, or a license by server | Amazon EC2 |
+
+**ECS** and **EKS** decide which container runs. **Fargate** and **EC2** are where it runs. Amazon ECR keeps the images.
+
+**AWS Lambda**
+
+- It runs for up to **30 minutes**. Older material and many exam questions still say 15.
+- Memory goes up to 10,240 MB, and more memory also gives more **CPU**.
+- **Reserved concurrency** sets a maximum of copies, and keeps them for that function. It protects a database.
+- **Provisioned concurrency** keeps copies ready. It removes the slow first call, the cold start.
+- With an SQS queue, the visibility timeout should be at least six times the timeout of the function.
+
+**Permissions in ECS**
+
+The **task role** is for the code in the container. The **task execution role** is for ECS to pull the image and write the logs.
+
+**Clues in the exam**
+
+- "Without provisioning or managing servers": Lambda or Fargate.
+- "Runs for some seconds, a few times a day": Lambda.
+- "Already uses Kubernetes": EKS.
+- "Jobs of several hours that can be interrupted": Batch with Spot Instances.
+
+**Same decision, other systems**
+
+- A file that arrives once a day and is converted: Lambda.
+- A monolith in a container, with steady use: ECS on Fargate.
+- A film studio that renders all night: Batch.
+
+**Where it goes wrong**
+
+The function grows without a limit, and the database behind it does not. Or one bad message brings back the nine that worked. The lab has both.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html',
+        quote:
+          'AWS Fargate is a technology that you can use with Amazon ECS to run containers without having to manage servers or clusters of Amazon EC2 instances.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html',
+        quote:
+          'Lambda allocates CPU power in proportion to the amount of memory configured.',
+      },
+    ],
+    probe: ['containers-without-servers', 'function-overloads-database'],
+    lab: 'lambda-1',
+    practice: [
+      'job-of-two-hours',
+      'kubernetes-to-aws',
+      'function-slow-first-call',
+    ],
+    cards: [
+      'lambda-memory-cpu',
+      'lambda-max-time',
+      'task-role-use',
+      'fargate-or-ec2',
+    ],
+  },
+  {
+    id: 'scale-and-purchase-servers',
+    tasks: ['3.2', '4.2'],
+    title: 'Auto Scaling and how to buy servers',
+    note: `**The system**
+
+The shop has little traffic at dawn and a lot at night. A fixed number of servers is wrong at both hours.
+
+\`\`\`
+servers
+   6 |                        ______        Spot: what goes up and down
+   4 |              _________|      |__
+   2 |=================================     Savings Plan: what is always on
+     +---------------------------------> hours
+\`\`\`
+
+There are two decisions: **when** to add a server, and **how to pay** for it.
+
+**When to grow**
+
+| The load | Policy |
+|---|---|
+| Changes, and one metric follows it | Target tracking, such as CPU at 50% |
+| Is known by the clock | Scheduled scaling |
+| Repeats each day or week, and servers start slowly | Predictive scaling |
+| Needs steps of different sizes | Step scaling |
+| Is a queue | Target tracking on the messages for each instance |
+
+The group replaces a server that fails. With the **load balancer health check** turned on, it also replaces one that is running but does not answer.
+
+**How to pay**
+
+| Use | Option |
+|---|---|
+| Short or unknown | On-Demand |
+| Steady, for 1 or 3 years, may change family, Region or service | Compute Savings Plan |
+| Steady, same family and Region | EC2 Instance Savings Plan, with a larger discount |
+| Can stop at any moment | Spot, with a warning of two minutes |
+| Capacity that must exist in one zone | On-Demand Capacity Reservation, which gives no discount |
+| A license by socket or core | Dedicated Host |
+
+One group can mix them: a base of On-Demand, and Spot above it. Use several instance types, so that the end of one does not stop the group.
+
+**Placement groups**
+
+- **Cluster**: close together, in one zone, for the lowest latency.
+- **Spread**: each instance on other hardware, for a few critical ones.
+- **Partition**: groups on separate racks, for Kafka or Hadoop.
+
+**Clues in the exam**
+
+- "Fault-tolerant", "can be interrupted", "stateless": Spot.
+- "Runs all the time for three years": Savings Plans or Reserved Instances.
+- "Also uses Fargate and Lambda": Compute Savings Plan.
+- "Every Monday at 9:00": scheduled scaling.
+
+**Same decision, other systems**
+
+- A TV show that makes the traffic jump at 20:00: scheduled scaling.
+- A lab that analyses images and can repeat them: Spot.
+- An old database with a license by core: Dedicated Host.
+
+**Where it goes wrong**
+
+The group exists, and nothing tells it to grow. Or it is in only one zone. The lab has both, and the bill.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html',
+        quote:
+          'A target tracking scaling policy automatically scales the capacity of your Auto Scaling group based on a target metric value.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-mixed-instances-groups.html',
+        quote:
+          'You can launch and automatically scale a fleet of On-Demand Instances and Spot Instances within a single Auto Scaling group.',
+      },
+    ],
+    probe: ['scale-with-average-cpu', 'cheapest-interruptible-job'],
+    lab: 'scaling-1',
+    practice: [
+      'scale-by-queue-size',
+      'steady-and-changing-compute',
+      'peak-known-hour',
+    ],
+    cards: [
+      'spot-notice',
+      'compute-savings-plan-scope',
+      'elb-health-check-group',
+      'license-per-socket',
+    ],
+  },
+  {
+    id: 'load-balancers-and-dns',
+    tasks: ['2.2', '3.4', '4.2'],
+    title: 'Load balancers and Route 53',
+    note: `**The system**
+
+A customer types the name of the shop. Two parts choose where the request goes.
+
+\`\`\`
+                        Route 53: which Region?
+www.shop.example ------+-----------------------------+
+                       |                             |
+                 load balancer                 reserve site
+                 which server?                 in another Region
+                 /     |     \\
+             zone a  zone b  zone c
+\`\`\`
+
+**Route 53** answers with an address, before the connection. A **load balancer** receives the connection and chooses a healthy target in the Region.
+
+**Which load balancer**
+
+| | Application | Network | Gateway |
+|---|---|---|---|
+| Works with | HTTP, HTTPS, gRPC | TCP, UDP, TLS | IP packets |
+| Chooses by | Path, host, header | Port | The flow |
+| Static IP address | No | Yes, one for each zone | No |
+| For | Web sites, containers, Lambda | Millions of requests, very low latency | Firewalls of other vendors |
+
+An Application Load Balancer can also ask the user to sign in, and work with AWS WAF.
+
+**Which routing policy**
+
+| Need | Policy |
+|---|---|
+| A reserve site for when the first is down | Failover |
+| The Region that answers fastest | Latency |
+| Content by country, or by law | Geolocation |
+| By distance, with more or less traffic to one place | Geoproximity |
+| 10% to a new version | Weighted |
+| Several healthy addresses at random | Multivalue answer |
+
+A **health check** tells Route 53 what is down. The **TTL** (time to live) says for how long the customer keeps the old answer.
+
+**Alias or CNAME**
+
+An **alias** points to an AWS resource, also works at the root of the domain (\`shop.example\`), and its queries to AWS resources are free. A CNAME does not work at the root.
+
+**Clues in the exam**
+
+- "\`/api\` to one group and \`/images\` to another": Application Load Balancer.
+- "The customer's firewall allows only fixed IP addresses": Network Load Balancer, or AWS Global Accelerator.
+- "Names of the data center from the VPC", and the reverse: Route 53 Resolver endpoints.
+- "Active-passive": failover routing.
+
+**Same decision, other systems**
+
+- A game over UDP: Network Load Balancer.
+- A news site with a new home page to test: weighted routing.
+- A streaming service with rights by country: geolocation.
+
+**Where it goes wrong**
+
+There is a reserve site and nobody checks the first one. Or the TTL is one day, and the customer keeps the address of a site that is down. The lab has both.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html',
+        quote:
+          'The load balancer also monitors the health of its registered targets and ensures that it routes traffic only to healthy targets.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html',
+        quote:
+          'When you create a record, you choose a routing policy, which determines how Amazon Route 53 responds to queries:',
+      },
+    ],
+    probe: ['route-by-url-path', 'send-users-to-reserve-site'],
+    lab: 'dns-1',
+    practice: [
+      'fixed-address-tcp-millions',
+      'nearest-region-latency',
+      'domain-root-to-load-balancer',
+    ],
+    cards: [
+      'alb-or-nlb',
+      'alias-or-cname',
+      'geolocation-or-latency',
+      'gateway-load-balancer-use',
+    ],
+  },
+  {
+    id: 'close-to-the-customer',
+    tasks: ['2.1', '3.4', '4.4'],
+    title: 'CloudFront or Global Accelerator',
+    note: `**The system**
+
+The shop is in one Region and has customers on every continent. Each photo travels thousands of kilometers, many times.
+
+\`\`\`
+                     edge location             Region
+customer in Tokyo --> CloudFront ---miss---> S3 bucket (photos)
+                      |  ^                   load balancer (pages)
+                      |  |
+                      +--+ hit: answers from there
+\`\`\`
+
+An **edge location** is a small AWS site close to the customer. **Amazon CloudFront** keeps copies there. **AWS Global Accelerator** keeps nothing: it takes the connection at the edge, and carries it over the AWS network.
+
+**How to decide**
+
+| | CloudFront | Global Accelerator |
+|---|---|---|
+| Carries | HTTP and HTTPS | TCP and UDP |
+| Keeps copies | Yes | No |
+| Address | A domain name | Two static IPv4 addresses |
+| For | Sites, photos, videos, APIs | Games, voice, fixed addresses, fast change of Region |
+
+**Close the back door**
+
+If the bucket is public, people go around CloudFront. With an **origin access control (OAC)**, the bucket policy lets in only your distribution, and the bucket blocks public access.
+
+**Private content**
+
+- **Signed URL**: one file.
+- **Signed cookies**: many files, with the same addresses.
+- **Geographic restrictions**: allow or block countries.
+
+**Code at the edge**
+
+**CloudFront Functions** are for light and very fast changes, such as a header or a redirect. **Lambda@Edge** is for longer work, or work with several network calls.
+
+**Clues in the exam**
+
+- "Static content", "global users", "lowest latency": S3 with CloudFront.
+- "Reduce the cost of data transfer out": CloudFront. The transfer from an AWS origin to it is free.
+- "UDP", "static IP addresses", "failover between Regions in seconds": Global Accelerator.
+- "Certificate for CloudFront": in AWS Certificate Manager, in **us-east-1**.
+
+**Same decision, other systems**
+
+- A course with paid videos: CloudFront with signed cookies.
+- A voice application: Global Accelerator.
+- A site that must stay up when its bucket fails: an origin group with a second origin.
+
+**Where it goes wrong**
+
+CloudFront is there, and the bucket is still open. The lab closes it without closing the site.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html',
+        quote:
+          'CloudFront delivers your content through a worldwide network of data centers called edge locations.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html',
+        quote:
+          'With a standard accelerator, Global Accelerator directs traffic over the AWS global network to endpoints in the nearest Region to the client.',
+      },
+    ],
+    probe: ['static-site-worldwide', 'udp-game-two-addresses'],
+    lab: 'cdn-1',
+    practice: [
+      'videos-for-subscribers',
+      'cheaper-downloads-from-s3',
+      'change-header-at-edge',
+    ],
+    cards: [
+      'origin-access-control-use',
+      'signed-url-or-cookie',
+      'cloudfront-certificate-region',
+      'origin-failover-use',
+    ],
+  },
 ];

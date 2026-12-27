@@ -79,12 +79,12 @@ tables above.
 | 6   | EBS, EFS, FSx and hybrid storage                 | 3.1, 4.1           | yes  |
 | 7   | RDS Multi-AZ, read replicas and Aurora           | 2.1, 2.2, 3.3, 4.3 | yes  |
 | 8   | DynamoDB and caches                              | 3.3, 4.3           | yes  |
-| 9   | Disaster recovery and backup                     | 1.3, 2.2           |      |
-| 10  | Queue, topic, event bus or workflow              | 2.1                |      |
-| 11  | Lambda and containers                            | 2.1, 3.2, 4.2      |      |
-| 12  | EC2 Auto Scaling and purchase options            | 3.2, 4.2           |      |
-| 13  | Load balancers and Route 53                      | 2.2, 3.4, 4.2      |      |
-| 14  | CloudFront and Global Accelerator                | 2.1, 3.4, 4.4      |      |
+| 9   | Disaster recovery and backup                     | 1.3, 2.2           | yes  |
+| 10  | Queue, topic, event bus or workflow              | 2.1                | yes  |
+| 11  | Lambda and containers                            | 2.1, 3.2, 4.2      | yes  |
+| 12  | EC2 Auto Scaling and purchase options            | 3.2, 4.2           | yes  |
+| 13  | Load balancers and Route 53                      | 2.2, 3.4, 4.2      | yes  |
+| 14  | CloudFront and Global Accelerator                | 2.1, 3.4, 4.4      | yes  |
 | 15  | Security groups, network ACLs, WAF and Shield    | 1.2                |      |
 | 16  | GuardDuty, Macie, Inspector and Security Hub     | 1.2                |      |
 | 17  | Encryption, keys, certificates and secrets       | 1.3                |      |
