@@ -9,6 +9,10 @@ function idsOf(items: ReadonlyArray<{id: string}>): Set<string> {
   return new Set(items.map(({id}) => id));
 }
 
+function longest(options: ReadonlyArray<{text: string}>): number {
+  return Math.max(...options.map(({text}) => text.length));
+}
+
 const AWS_DOCS = 'https://docs.aws.amazon.com/';
 
 test('every id is used once, since the progress is kept under it', () => {
@@ -33,6 +37,16 @@ test('every question can be answered and explains each option', () => {
     );
     assert.equal(new Set(options.map(({text}) => text)).size, options.length);
   }
+});
+
+test('the length of an option does not give the answer away', () => {
+  const given = QUESTIONS.filter(
+    ({options}) =>
+      longest(options.filter(({isCorrect}) => isCorrect)) >
+      longest(options.filter(({isCorrect}) => !isCorrect)),
+  );
+  // By chance, it is the longest in one of four.
+  assert.ok(given.length <= QUESTIONS.length / 3, `${given.length}`);
 });
 
 test('a topic only names what exists', () => {
