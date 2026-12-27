@@ -6,19 +6,10 @@ import {
 } from '@aws-sdk/client-iam';
 import {createAws, type Aws} from '../floci/aws.ts';
 import {IAM_1} from './iam_1.ts';
+import {failures} from './testing.ts';
 
 // One account for each test: they run apart from each other and from the
 // account the person studies in.
-
-async function failures(aws: Aws): Promise<string[]> {
-  const results = await Promise.all(
-    IAM_1.checks.map(async check => ({
-      name: check.name,
-      passed: await check.passes(aws),
-    })),
-  );
-  return results.filter(({passed}) => !passed).map(({name}) => name);
-}
 
 function putPolicy(aws: Aws, action: string, resource: string) {
   return aws.iam.send(
@@ -36,21 +27,21 @@ function putPolicy(aws: Aws, action: string, resource: string) {
 test('starts broken: the role cannot read the report', async () => {
   const aws = createAws('100000000001');
   await IAM_1.setup(aws);
-  assert.deepEqual(await failures(aws), ['Reads reports/january.csv']);
+  assert.deepEqual(await failures(IAM_1, aws), ['Reads reports/january.csv']);
 });
 
 test('passes when the policy points at the objects', async () => {
   const aws = createAws('100000000002');
   await IAM_1.setup(aws);
   await putPolicy(aws, 's3:GetObject', 'arn:aws:s3:::reports/*');
-  assert.deepEqual(await failures(aws), []);
+  assert.deepEqual(await failures(IAM_1, aws), []);
 });
 
 test('fails when the fix gives away too much', async () => {
   const aws = createAws('100000000003');
   await IAM_1.setup(aws);
   await putPolicy(aws, 's3:*', '*');
-  assert.deepEqual(await failures(aws), [
+  assert.deepEqual(await failures(IAM_1, aws), [
     'Cannot write to reports',
     'Cannot delete from reports',
     'Cannot read payroll',
@@ -67,5 +58,5 @@ test('setup undoes what the person changed', async () => {
     }),
   );
   await IAM_1.setup(aws);
-  assert.deepEqual(await failures(aws), ['Reads reports/january.csv']);
+  assert.deepEqual(await failures(IAM_1, aws), ['Reads reports/january.csv']);
 });

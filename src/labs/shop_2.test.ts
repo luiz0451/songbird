@@ -13,26 +13,19 @@ import {
 } from '@aws-sdk/client-ec2';
 import {createAws, type Aws} from '../floci/aws.ts';
 import {SHOP_2} from './shop_2.ts';
+import {failures} from './testing.ts';
 
 const BROKEN = createAws('100000000021');
 const REPAIRED = createAws('100000000022');
 const OTHER_WAY = createAws('100000000023');
 
-after(async () => {
-  for (const aws of [BROKEN, REPAIRED, OTHER_WAY]) {
-    await SHOP_2.teardown?.(aws);
-  }
-});
+after(() =>
+  Promise.all(
+    [BROKEN, REPAIRED, OTHER_WAY].map(async aws => SHOP_2.teardown?.(aws)),
+  ),
+);
 
 const [PHOTOS, ORDERS, SUPPLIER] = SHOP_2.checks.map(({name}) => name);
-
-async function failures(aws: Aws): Promise<string[]> {
-  const failed: string[] = [];
-  for (const check of SHOP_2.checks) {
-    if (!(await check.passes(aws))) failed.push(check.name);
-  }
-  return failed;
-}
 
 async function privateSubnet({ec2}: Aws) {
   const {Subnets = []} = await ec2.send(
@@ -69,7 +62,7 @@ async function addEndpoint(
 
 test('starts broken: the endpoint is there and the worker does not use it', async () => {
   await SHOP_2.setup(BROKEN);
-  assert.deepEqual(await failures(BROKEN), [PHOTOS, ORDERS]);
+  assert.deepEqual(await failures(SHOP_2, BROKEN), [PHOTOS, ORDERS]);
 });
 
 test('passes when repaired, and setup breaks it again', async () => {
@@ -85,11 +78,11 @@ test('passes when repaired, and setup breaks it again', async () => {
       AddRouteTableIds: [RouteTableId],
     }),
   );
-  assert.deepEqual(await failures(REPAIRED), [ORDERS]);
+  assert.deepEqual(await failures(SHOP_2, REPAIRED), [ORDERS]);
   await addEndpoint(REPAIRED, 'sqs', 'Interface');
-  assert.deepEqual(await failures(REPAIRED), []);
+  assert.deepEqual(await failures(SHOP_2, REPAIRED), []);
   await SHOP_2.setup(REPAIRED);
-  assert.deepEqual(await failures(REPAIRED), [PHOTOS, ORDERS]);
+  assert.deepEqual(await failures(SHOP_2, REPAIRED), [PHOTOS, ORDERS]);
   const {Addresses = []} = await ec2.send(new DescribeAddressesCommand({}));
   assert.equal(Addresses.length, 1);
 });
@@ -98,12 +91,12 @@ test('a second gateway endpoint is fine, and removing the NAT gateway is not', a
   await SHOP_2.setup(OTHER_WAY);
   await addEndpoint(OTHER_WAY, 's3', 'Gateway');
   await addEndpoint(OTHER_WAY, 'sqs', 'Interface');
-  assert.deepEqual(await failures(OTHER_WAY), []);
+  assert.deepEqual(await failures(SHOP_2, OTHER_WAY), []);
   const {NatGateways = []} = await OTHER_WAY.ec2.send(
     new DescribeNatGatewaysCommand({}),
   );
   await OTHER_WAY.ec2.send(
     new DeleteNatGatewayCommand({NatGatewayId: NatGateways[0]?.NatGatewayId}),
   );
-  assert.deepEqual(await failures(OTHER_WAY), [SUPPLIER]);
+  assert.deepEqual(await failures(SHOP_2, OTHER_WAY), [SUPPLIER]);
 });

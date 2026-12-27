@@ -6,22 +6,14 @@ import {createAws, type Aws} from '../floci/aws.ts';
 import {readInfra} from '../infra/readers.ts';
 import {policyDocument, queueUrl} from './kit.ts';
 import {SHOP_1} from './shop_1.ts';
+import {failures} from './testing.ts';
 
 const BROKEN = createAws('100000000011');
 const REPAIRED = createAws('100000000012');
 
-after(async () => {
-  for (const aws of [BROKEN, REPAIRED]) await SHOP_1.teardown?.(aws);
-});
-
-/** One at a time, as in the program: the checks share the queues. */
-async function failures(aws: Aws): Promise<string[]> {
-  const failed: string[] = [];
-  for (const check of SHOP_1.checks) {
-    if (!(await check.passes(aws))) failed.push(check.name);
-  }
-  return failed;
-}
+after(() =>
+  Promise.all([BROKEN, REPAIRED].map(async aws => SHOP_1.teardown?.(aws))),
+);
 
 async function repair(aws: Aws, maxReceiveCount: number): Promise<void> {
   const arnOf = (queue: string) =>
@@ -62,15 +54,18 @@ const NO_DEAD_LETTERS = '3 failures send an order to orders-dead';
 
 test('starts broken: orders do not arrive and failures never leave', async () => {
   await SHOP_1.setup(BROKEN);
-  assert.deepEqual(await failures(BROKEN), [NO_ORDERS, NO_DEAD_LETTERS]);
+  assert.deepEqual(await failures(SHOP_1, BROKEN), [
+    NO_ORDERS,
+    NO_DEAD_LETTERS,
+  ]);
 });
 
 test('passes when repaired, and setup breaks it again', async () => {
   await SHOP_1.setup(REPAIRED);
   await repair(REPAIRED, 5);
-  assert.deepEqual(await failures(REPAIRED), [NO_DEAD_LETTERS]);
+  assert.deepEqual(await failures(SHOP_1, REPAIRED), [NO_DEAD_LETTERS]);
   await repair(REPAIRED, 3);
-  assert.deepEqual(await failures(REPAIRED), []);
+  assert.deepEqual(await failures(SHOP_1, REPAIRED), []);
   // The broken order of the scenario went with the ones of the checks.
   const queues = (await readInfra(REPAIRED)).flatMap(item =>
     item.kind === 'queue' ? [[item.name, item.waiting]] : [],
@@ -80,5 +75,8 @@ test('passes when repaired, and setup breaks it again', async () => {
     ['orders-dead', 1],
   ]);
   await SHOP_1.setup(REPAIRED);
-  assert.deepEqual(await failures(REPAIRED), [NO_ORDERS, NO_DEAD_LETTERS]);
+  assert.deepEqual(await failures(SHOP_1, REPAIRED), [
+    NO_ORDERS,
+    NO_DEAD_LETTERS,
+  ]);
 });
