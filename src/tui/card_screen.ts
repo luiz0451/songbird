@@ -13,18 +13,19 @@ import {scrollStyle, wireStyle} from './theme.ts';
 
 export interface CardOptions {
   cards: readonly Flashcard[];
+  place?: string;
   onAnswer: (card: Flashcard, isKnown: boolean) => void;
   leave: () => void;
 }
 
 export function createCardScreen(
   ui: Ui,
-  {cards, onAnswer, leave}: CardOptions,
+  {cards, place, onAnswer, leave}: CardOptions,
 ): Screen {
   const {renderer, theme} = ui;
   let index = 0;
   let isTurned = false;
-  const layout = createLayout(ui, 'Flashcards', []);
+  const layout = createLayout(ui, 'Flashcards', [], place);
   const scroll = new ScrollBoxRenderable(renderer, {
     flexGrow: 1,
     flexShrink: 1,

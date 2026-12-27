@@ -1,13 +1,13 @@
 import {
   ASCIIFontRenderable,
   BoxRenderable,
-  fg,
   TextRenderable,
   type TextChunk,
 } from '@opentui/core';
 import {drawPixels} from './pixels.ts';
 import {createColumn, createLayout, type Screen, type Ui} from './screen.ts';
 import {createSelectList} from './select_list.ts';
+import {rowsOf, type Entry} from './list_screen.ts';
 import {FRAME_MS, SCENE_HEIGHT, sceneColors, wireScene} from './wire_scene.ts';
 
 const WIDTH = 60;
@@ -21,16 +21,8 @@ const SCENE_ROOM = SCENE_HEIGHT / 2 - TITLE_HEIGHT;
 /** The margins of the screen, on both sides. */
 const MARGINS = 4;
 
-export interface HomeEntry {
-  group: string;
-  title: string;
-  detail: readonly TextChunk[];
-  /** Undefined when there is nothing to open yet. */
-  open?: () => void;
-}
-
 export interface HomeOptions {
-  entries: readonly HomeEntry[];
+  entries: readonly Entry[];
   /** Where the person was the last time. */
   selected: number;
   onSelect: (index: number) => void;
@@ -78,22 +70,14 @@ export function createHomeScreen(ui: Ui, options: HomeOptions): Screen {
   center.add(logo);
   center.add(list.view);
   layout.add(center);
-  const width = Math.max(...entries.map(({title}) => title.length)) + 2;
-  list.setRows(
-    entries.map(({group, title, detail, open}, index) => ({
-      heading:
-        group === entries[index - 1]?.group
-          ? undefined
-          : [fg(theme.muted)(`${index ? '\n' : ''}  ${group}`)],
-      content: [
-        fg(open ? theme.text : theme.muted)(title.padEnd(width)),
-        ...detail,
-      ],
-    })),
-  );
-  const groups = new Set(entries.map(({group}) => group)).size;
-  // Each group has its heading, and an empty line before all but the first.
-  const rows = entries.length + groups * 2 - 1;
+  list.setRows(rowsOf(theme, entries));
+  const headings = entries
+    .flatMap(({heading = []}) => heading)
+    .reduce((lines, {text}) => lines + text.split('\n').length - 1, 0);
+  const rows =
+    entries.length +
+    headings +
+    entries.filter(({heading}) => heading?.length).length;
   list.view.height = rows;
   list.view.flexGrow = 0;
   const colors = sceneColors(theme);

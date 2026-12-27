@@ -92,3 +92,17 @@ tables above.
 | 19  | Streams and data lakes                           | 3.5                | yes  |
 | 20  | Budgets, Cost Explorer and cost tags             | 4.1, 4.2, 4.3, 4.4 | yes  |
 | 21  | Migration of servers, databases and files        | 3.5, 4.1, 4.3      | yes  |
+
+## Blocks
+
+The topics are studied in four blocks. Each one ends with a lab that joins them.
+
+| Block                       | Topics   | Lab                | What it joins                                                     |
+| --------------------------- | -------- | ------------------ | ----------------------------------------------------------------- |
+| Access and accounts         | 1 to 4   | `join-access`      | Role between accounts, SCP, gateway endpoint, federation          |
+| Data                        | 5 to 9   | `join-data`        | Point-in-time recovery, versioning, storage class, encrypted disk |
+| Applications                | 10 to 14 | `join-application` | Alias to CloudFront, Auto Scaling, topic, queue, function         |
+| Security, networks and cost | 15 to 21 | `join-operations`  | Peering routes, security group, KMS key, stream, budget           |
+
+`join-data` has no RDS database, which is a container that takes some seconds to
+start. `join-operations` has no migration.

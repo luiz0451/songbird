@@ -55,6 +55,14 @@ export interface Topic {
   cards: readonly string[];
 }
 
+/** Topics that belong together, and the lab that joins them at the end. */
+export interface Block {
+  title: string;
+  /** Ids, in the order of the study. */
+  topics: readonly string[];
+  lab: string;
+}
+
 export interface Flashcard {
   /** Never changes: the progress of the person is kept under it. */
   id: string;

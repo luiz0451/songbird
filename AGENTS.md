@@ -129,6 +129,8 @@ does not run them without a build. Use string unions and declared fields.
   a test covers each way.
 - Floci accepts a template that AWS refuses, such as one with an unknown type.
   `updateStack` refuses only a reference to what is not in the template.
+- A lab with a function starts no container: Floci runs the function when a
+  message gets to its queue, so the checks read the configuration.
 - Setup is repeatable and deletes only what it created.
 - The Floci console neither shows nor edits a policy embedded in a role. Check
   that a repair is possible there before suggesting it.
@@ -142,6 +144,10 @@ does not run them without a build. Use string unions and declared fields.
 - A topic goes in `src/content/topics.ts`. It starts from the whole system, says
   how to decide, and names two questions to try first, a lab, more questions and
   cards. The home screen shows one topic at a time, the first with a step to do.
+- The note of a topic is read by parts. A line that is only bold starts one.
+- A topic belongs to one block of `src/content/blocks.ts`, which gives the order
+  of the study and the lab at its end. That lab, `join-*`, has one defect for
+  each of several topics of the block, and teaches nothing new.
 - `docs/exam.md` has what the exam asks and the order of the topics. Mark the
   topic there when it is done.
 - The id of a topic, lab, question or card never changes: the progress is kept under it.

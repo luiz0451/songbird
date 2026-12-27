@@ -1,5 +1,5 @@
 import {fg, type TextChunk} from '@opentui/core';
-import {type Flashcard, type Question, type Topic} from '../content/content.ts';
+import type {Block, Flashcard, Question, Topic} from '../content/content.ts';
 import type {Resource} from '../infra/infra.ts';
 import type {Lab} from '../labs/lab.ts';
 import {isSolved, type LabSession} from '../labs/session.ts';
@@ -20,11 +20,18 @@ import {
   type Progress,
 } from '../study/progress.ts';
 import {Quiz} from '../study/quiz.ts';
-import {currentTopic, stepsOf, type Step} from '../study/track.ts';
+import {
+  currentStop,
+  isStopDone,
+  stopsOf,
+  type Step,
+  type Stop,
+} from '../study/track.ts';
 import {createApp, type App} from './app.ts';
 import {createCardScreen} from './card_screen.ts';
-import {createHomeScreen, type HomeEntry} from './home_screen.ts';
+import {createHomeScreen} from './home_screen.ts';
 import {createLabScreen} from './lab_screen.ts';
+import {createListScreen, type Entry} from './list_screen.ts';
 import {createNoteScreen} from './note_screen.ts';
 import {createQuestionScreen} from './question_screen.ts';
 import {createResultScreen} from './result_screen.ts';
@@ -35,12 +42,15 @@ const QUESTIONS_AT_ONCE = 10;
 const CARDS_AT_ONCE = 20;
 const MINUTE_MS = 60 * 1000;
 
-const STEPS: Readonly<Record<Step['kind'], string>> = {
-  probe: '1 Try first',
-  note: '2 Read',
-  lab: '3 Repair',
-  practice: '4 Practice',
-  cards: '5 Remember',
+/** Cells of the bar that shows how much of the track is done. */
+const BAR = 24;
+
+const STEPS: Readonly<Record<Step['kind'], {name: string; unit: string}>> = {
+  probe: {name: 'Try first', unit: 'questions'},
+  note: {name: 'Read', unit: 'lesson'},
+  lab: {name: 'Repair', unit: 'lab'},
+  practice: {name: 'Practice', unit: 'questions'},
+  cards: {name: 'Remember', unit: 'cards'},
 };
 
 function pick<Item extends {id: string}>(
@@ -63,6 +73,7 @@ export interface LabRun {
 }
 
 export interface StudyOptions {
+  blocks: readonly Block[];
   topics: readonly Topic[];
   labs: readonly Lab[];
   questions: readonly Question[];
@@ -78,11 +89,13 @@ export interface StudyOptions {
 /** Joins the screens: what each one opens and what is kept from it. */
 export function startStudyApp(ui: Ui, options: StudyOptions): App {
   const {theme} = ui;
-  const {topics, questions, flashcards, labs, now, random} = options;
+  const {blocks, topics, questions, flashcards, labs, now, random} = options;
   const app = createApp(ui, options.quit);
   const runs = new Map<Lab, LabRun>();
   let {progress} = options;
   let selected = 0;
+  /** What the person chose in the track, until it is done. */
+  let chosenId: string | undefined;
   let saveError = '';
 
   const keep = (next: Progress) => {
@@ -103,11 +116,13 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
     title: string,
     items: readonly Question[],
     leave: () => void,
+    place?: string,
   ) => {
     const picked = items.map(question => shuffleOptions(question, random));
     app.show(
       createQuestionScreen(ui, Quiz.of(picked), {
         title,
+        ...(place && {place}),
         mode: {kind: 'practice', onAnswer: record},
         onFinish: leave,
         leave,
@@ -116,8 +131,19 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
     );
   };
 
-  const showCards = (cards: readonly Flashcard[], leave: () => void) => {
-    app.show(createCardScreen(ui, {cards, onAnswer: record, leave}));
+  const showCards = (
+    cards: readonly Flashcard[],
+    leave: () => void,
+    place?: string,
+  ) => {
+    app.show(
+      createCardScreen(ui, {
+        cards,
+        ...(place && {place}),
+        onAnswer: record,
+        leave,
+      }),
+    );
   };
 
   const openQuestions = () => {
@@ -212,12 +238,13 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
     return run;
   };
 
-  const openLab = (lab: Lab, leave: () => void) => {
+  const openLab = (lab: Lab, leave: () => void, place?: string) => {
     const {session, env, watchAccount} = runOf(lab);
     const stop = new AbortController();
     const screen = createLabScreen(ui, session, {
       env,
       confirm: app.confirm,
+      ...(place && {place}),
       leave,
       onClose: () => {
         stop.abort();
@@ -252,10 +279,46 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
     return standing === 'due' ? [fg(theme.value)('do it again')] : [doneMark];
   };
 
-  const openStep = (topic: Topic, {kind, ids, isDone}: Step) => {
-    if (kind === 'note') {
+  const stops = (): Stop[] => stopsOf(blocks, topics, progress);
+
+  /** The place that the home shows. */
+  const shownStop = (): Stop | undefined => {
+    const all = stops();
+    return all.find(({id}) => id === chosenId) ?? currentStop(all);
+  };
+
+  const numberOf = (topic: Topic): number =>
+    stops()
+      .filter(stop => stop.topic)
+      .findIndex(({id}) => id === topic.id) + 1;
+
+  const blockName = ({block}: Stop): string =>
+    `Block ${blocks.indexOf(block) + 1} of ${blocks.length}: ${block.title}`;
+
+  const topicName = (topic: Topic): string =>
+    `Topic ${numberOf(topic)} of ${topics.length}`;
+
+  const placeOf = (stop: Stop, step: Step): string => {
+    if (!stop.topic) return `${blockName(stop)}, the lab that joins it`;
+    const number = stop.steps.indexOf(step) + 1;
+    return [
+      topicName(stop.topic),
+      `Step ${number} of ${stop.steps.length}: ${STEPS[step.kind].name}`,
+    ].join(` ${theme.symbols.between} `);
+  };
+
+  const openStep = (stop: Stop, step: Step) => {
+    const {kind, ids, isDone} = step;
+    const {topic} = stop;
+    const place = placeOf(stop, step);
+    if (kind === 'lab') {
+      for (const lab of pick(labs, ids)) openLab(lab, openNextStep, place);
+    } else if (!topic) {
+      return;
+    } else if (kind === 'note') {
       app.show(
         createNoteScreen(ui, topic, {
+          place,
           onRead: () => {
             record(topic, true);
             openNextStep();
@@ -263,59 +326,187 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
           leave: openNextStep,
         }),
       );
-    } else if (kind === 'lab') {
-      for (const lab of pick(labs, ids)) openLab(lab, openNextStep);
     } else {
       // Halfway through a step, only what is missing. The first try is whole.
       const missing = ids.filter(id => !progress.reviews[id]?.box);
       const left = isDone || kind === 'probe' ? ids : missing;
-      if (kind === 'cards') showCards(pick(flashcards, left), openNextStep);
-      else practise(topic.title, pick(questions, left), openNextStep);
+      if (kind === 'cards') {
+        showCards(pick(flashcards, left), openNextStep, place);
+      } else {
+        practise(topic.title, pick(questions, left), openNextStep, place);
+      }
     }
   };
 
-  const topicEntries = (): HomeEntry[] => {
-    const topic = currentTopic(topics, progress);
-    if (!topic) return [];
-    return stepsOf(topic, progress).map(step => ({
-      group: topic.title,
-      title: STEPS[step.kind],
-      detail: step.isDone ? [doneMark] : [],
+  const stepDetail = (
+    {kind, ids, done, isDone}: Step,
+    isNext: boolean,
+  ): TextChunk[] => {
+    if (isDone) return [doneMark];
+    const {unit} = STEPS[kind];
+    const size =
+      ids.length === 1 && (kind === 'note' || kind === 'lab')
+        ? unit
+        : done
+          ? `${done} of ${ids.length} ${unit}`
+          : `${ids.length} ${unit}`;
+    return [
+      fg(theme.muted)(size),
+      ...(isNext ? [fg(theme.value)('  next')] : []),
+    ];
+  };
+
+  const heading = (text: string, isFirst: boolean): TextChunk =>
+    fg(theme.muted)(`${isFirst ? '' : '\n'}  ${text}`);
+
+  const trackBar = (): TextChunk[] => {
+    const all = stops();
+    const {done, left} = theme.symbols.progress;
+    const share = all.filter(isStopDone).length / all.length;
+    const filled = Math.round(BAR * share);
+    return [
+      fg(theme.right)(done.repeat(filled)),
+      fg(theme.muted)(left.repeat(BAR - filled)),
+    ];
+  };
+
+  const stopEntries = (): Entry[] => {
+    const stop = shownStop();
+    if (!stop) return [];
+    const {topic, steps} = stop;
+    const next = steps.find(({isDone}) => !isDone);
+    const [labOfBlock] = pick(labs, [stop.block.lab]);
+    const title = topic?.title ?? labOfBlock?.title ?? '';
+    const name = topic ? topicName(topic) : 'The lab that joins the block';
+    return steps.map((step, index) => ({
+      ...(!index && {
+        heading: [
+          heading(`${blockName(stop)}\n  ${name}  `, true),
+          ...trackBar(),
+          fg(theme.value)(`\n  ${title}`),
+        ],
+      }),
+      title: `${index + 1} ${STEPS[step.kind].name}`,
+      detail: stepDetail(step, step === next),
       open: () => {
-        openStep(topic, step);
+        openStep(stop, step);
       },
     }));
   };
 
-  const homeEntries = (): HomeEntry[] => [
-    ...topicEntries(),
-    {
-      group: 'Theory',
-      title: 'Questions',
-      detail: queueDetail(questions),
-      open: questions.length ? openQuestions : undefined,
-    },
-    {
-      group: 'Theory',
-      title: 'Flashcards',
-      detail: queueDetail(flashcards),
-      open: flashcards.length ? openCards : undefined,
-    },
-    {
-      group: 'Theory',
-      title: 'Mock exam',
-      detail: examDetail(),
-      open: examSize ? openExam : undefined,
-    },
-    ...labs.map(lab => ({
-      group: 'Labs',
-      title: lab.title,
-      detail: labDetail(lab),
-      open: () => {
-        openLab(lab, openHome);
+  const topicsDone = (): string => {
+    const all = stops().filter(({topic}) => topic);
+    return `${all.filter(isStopDone).length} of ${all.length} done`;
+  };
+
+  const openTrack = () => {
+    const all = stops();
+    const here = currentStop(all);
+    app.show(
+      createListScreen(ui, {
+        title: 'All topics',
+        status: [fg(theme.muted)(topicsDone())],
+        selected: Math.max(
+          all.findIndex(stop => stop === here),
+          0,
+        ),
+        entries: all.map((stop, index) => {
+          const {topic, steps, block} = stop;
+          const done = steps.filter(({isDone}) => isDone).length;
+          return {
+            ...(block !== all[index - 1]?.block && {
+              heading: [heading(blockName(stop), !index)],
+            }),
+            title: topic
+              ? `${String(numberOf(topic)).padStart(2)} ${topic.title}`
+              : `   Lab: ${pick(labs, [block.lab])[0]?.title ?? ''}`,
+            detail: [
+              ...(isStopDone(stop) ? [doneMark] : []),
+              ...(done && !isStopDone(stop)
+                ? [fg(theme.muted)(`${done} of ${steps.length} steps  `)]
+                : []),
+              ...(stop === here ? [fg(theme.value)('you are here')] : []),
+            ],
+            open: () => {
+              chosenId = stop.id;
+              openStop();
+            },
+          };
+        }),
+        leave: openHome,
+      }),
+    );
+  };
+
+  const openLabs = (chosen = 0) => {
+    const inTrack = blocks.map(({title, topics: ids, lab}) => ({
+      title,
+      labs: pick(labs, [...pick(topics, ids).map(topic => topic.lab), lab]),
+    }));
+    const known = new Set(inTrack.flatMap(group => group.labs));
+    const groups = [
+      ...inTrack,
+      {title: 'More labs', labs: labs.filter(lab => !known.has(lab))},
+    ].filter(group => group.labs.length);
+    const listed = groups.flatMap(group =>
+      group.labs.map((lab, index) => ({lab, title: index ? '' : group.title})),
+    );
+    app.show(
+      createListScreen(ui, {
+        title: 'All labs',
+        selected: chosen,
+        entries: listed.map(({lab, title}, index) => ({
+          ...(title && {heading: [heading(title, !index)]}),
+          title: lab.title,
+          detail: labDetail(lab),
+          open: () => {
+            openLab(lab, () => {
+              openLabs(index);
+            });
+          },
+        })),
+        leave: openHome,
+      }),
+    );
+  };
+
+  const homeEntries = (): Entry[] => {
+    const track = stopEntries();
+    return [
+      ...track,
+      {
+        heading: [heading('Browse', !track.length)],
+        title: 'All topics',
+        detail: topics.length ? [fg(theme.muted)(topicsDone())] : [],
+        open: stops().length ? openTrack : undefined,
       },
-    })),
-  ];
+      {
+        title: 'All labs',
+        detail: [],
+        open: labs.length
+          ? () => {
+              openLabs();
+            }
+          : undefined,
+      },
+      {
+        heading: [heading('Review', false)],
+        title: 'Questions',
+        detail: queueDetail(questions),
+        open: questions.length ? openQuestions : undefined,
+      },
+      {
+        title: 'Flashcards',
+        detail: queueDetail(flashcards),
+        open: flashcards.length ? openCards : undefined,
+      },
+      {
+        title: 'Mock exam',
+        detail: examDetail(),
+        open: examSize ? openExam : undefined,
+      },
+    ];
+  };
 
   function openHome(): void {
     app.show(
@@ -330,21 +521,18 @@ export function startStudyApp(ui: Ui, options: StudyOptions): App {
     );
   }
 
-  /** On the next step of the topic or, with none left, the next new lab. */
-  function openNextStep(): void {
-    const topic = currentTopic(topics, progress);
-    const step = topic
-      ? stepsOf(topic, progress).findIndex(({isDone}) => !isDone)
-      : -1;
-    const lab = labs.find(({id}) => !progress.reviews[id]);
-    selected =
-      step >= 0
-        ? step
-        : Math.max(
-            homeEntries().findIndex(({title}) => title === lab?.title),
-            0,
-          );
+  /** The home, on the next step of the place that it shows. */
+  function openStop(): void {
+    const next = shownStop()?.steps.findIndex(({isDone}) => !isDone) ?? 0;
+    selected = Math.max(next, 0);
     openHome();
+  }
+
+  /** What was chosen is over when it is done: back to the order. */
+  function openNextStep(): void {
+    const chosen = stops().find(({id}) => id === chosenId);
+    if (chosen && isStopDone(chosen)) chosenId = undefined;
+    openStop();
   }
 
   openNextStep();

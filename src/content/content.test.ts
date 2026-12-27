@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {LABS} from '../labs/labs.ts';
+import {BLOCKS} from './blocks.ts';
 import {FLASHCARDS} from './flashcards.ts';
 import {QUESTIONS} from './questions.ts';
 import {TOPICS} from './topics.ts';
@@ -62,6 +63,15 @@ test('a topic only names what exists', () => {
     );
     assert.ok(labs?.has(lab), id);
   }
+});
+
+test('the blocks go through every topic once, and end with a lab', () => {
+  assert.deepEqual(
+    BLOCKS.flatMap(({topics}) => topics),
+    TOPICS.map(({id}) => id),
+  );
+  const labs = idsOf(LABS);
+  for (const {title, lab} of BLOCKS) assert.ok(labs.has(lab), title);
 });
 
 test('everything quotes the AWS documentation', () => {

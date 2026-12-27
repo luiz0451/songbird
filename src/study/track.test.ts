@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Topic} from '../content/content.ts';
+import type {Block, Topic} from '../content/content.ts';
 import {NO_PROGRESS, recordAnswer} from './progress.ts';
-import {currentTopic, stepsOf} from './track.ts';
+import {currentStop, stepsOf, stopsOf} from './track.ts';
 
 const NOW = new Date(Date.UTC(2027, 0, 1, 12));
 
@@ -32,14 +32,6 @@ const done = (progress: typeof NO_PROGRESS) =>
     .filter(({isDone}) => isDone)
     .map(({kind}) => kind);
 
-const ALL_RIGHT = {
-  'a-q1': true,
-  a: true,
-  'a-lab': true,
-  'a-q2': true,
-  'a-card': true,
-};
-
 test('a wrong first try still counts as tried, and comes back in practice', () => {
   assert.deepEqual(done(NO_PROGRESS), []);
   const progress = answer({'a-q1': false, 'a-q2': true});
@@ -50,15 +42,45 @@ test('a wrong first try still counts as tried, and comes back in practice', () =
   assert.deepEqual(practice?.ids, ['a-q1', 'a-q2']);
 });
 
+const BLOCKS: readonly Block[] = [
+  {title: 'One', topics: ['a', 'b'], lab: 'join'},
+  {title: 'Two', topics: ['c'], lab: 'last'},
+];
+
+function whereIs(progress: typeof NO_PROGRESS) {
+  const topics = ['a', 'b', 'c'].map(topic);
+  return currentStop(stopsOf(BLOCKS, topics, progress))?.id;
+}
+
+function allRight(...ids: readonly string[]) {
+  return Object.fromEntries(
+    ids.flatMap(id => [
+      [id, true],
+      ...['q1', 'lab', 'q2', 'card'].map(part => [`${id}-${part}`, true]),
+    ]),
+  );
+}
+
 test('the track goes to the next topic, and back after a mistake', () => {
-  const topics = [topic('a'), topic('b')];
-  assert.equal(currentTopic(topics, NO_PROGRESS)?.id, 'a');
-  assert.equal(currentTopic(topics, answer(ALL_RIGHT))?.id, 'b');
-  const mistaken = answer({...ALL_RIGHT, 'a-q2': false});
-  assert.equal(currentTopic(topics, mistaken)?.id, 'a');
+  assert.equal(whereIs(NO_PROGRESS), 'a');
+  assert.equal(whereIs(answer(allRight('a'))), 'b');
+  assert.equal(whereIs(answer({...allRight('a'), 'a-q2': false})), 'a');
 });
 
-test('with everything done, the last topic stays open to read again', () => {
-  assert.equal(currentTopic([topic('a')], answer(ALL_RIGHT))?.id, 'a');
-  assert.equal(currentTopic([], NO_PROGRESS), undefined);
+test('a block ends with its lab, and then comes the next block', () => {
+  const both = allRight('a', 'b');
+  assert.equal(whereIs(answer(both)), 'join');
+  assert.equal(whereIs(answer({...both, join: true})), 'c');
+});
+
+test('with everything done, the last place stays open', () => {
+  const all = {...allRight('a', 'b', 'c'), join: true, last: true};
+  assert.equal(whereIs(answer(all)), 'last');
+  assert.equal(currentStop([]), undefined);
+});
+
+test('a step says how much of it is done', () => {
+  const steps = stepsOf(topic('a'), answer({'a-q1': true}));
+  const practice = steps.find(({kind}) => kind === 'practice');
+  assert.deepEqual([practice?.done, practice?.ids.length], [1, 2]);
 });

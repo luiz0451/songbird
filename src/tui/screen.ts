@@ -83,6 +83,8 @@ export function createLayout(
   {renderer, theme}: Ui,
   title: string,
   hints: readonly KeyHint[],
+  /** Where in the study this is. Goes above the title. */
+  place?: string,
 ): Layout {
   const status = new TextRenderable(renderer, {flexShrink: 0});
   const header = new BoxRenderable(renderer, {
@@ -113,7 +115,14 @@ export function createLayout(
     paddingY: 1,
     gap: 1,
   });
-  view.add(header);
+  if (place) {
+    const top = new BoxRenderable(renderer, {flexShrink: 0});
+    top.add(new TextRenderable(renderer, {content: place, fg: theme.muted}));
+    top.add(header);
+    view.add(top);
+  } else {
+    view.add(header);
+  }
   view.add(footer);
   return {
     view,

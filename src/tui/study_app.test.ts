@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {setTimeout} from 'node:timers/promises';
 import {createTestRenderer} from '@opentui/core/testing';
-import type {Domain, Flashcard, Question, Topic} from '../content/content.ts';
+import type {
+  Block,
+  Domain,
+  Flashcard,
+  Question,
+  Topic,
+} from '../content/content.ts';
 import {createAws} from '../floci/aws.ts';
 import type {Lab} from '../labs/lab.ts';
 import {LabSession} from '../labs/session.ts';
@@ -47,6 +53,14 @@ const TOPIC: Topic = {
   cards: ['card'],
 };
 
+const BLOCK: Block = {title: 'Paths', topics: ['topic'], lab: 'join'};
+
+/** The places of the home when there is no track. */
+const TO_LABS = ['down'];
+const TO_QUESTIONS = ['down', 'down'];
+const TO_CARDS = [...TO_QUESTIONS, 'down'];
+const TO_EXAM = [...TO_CARDS, 'down'];
+
 function lab(id: string, solved: () => boolean, setups: string[]): Lab {
   return {
     id,
@@ -76,6 +90,7 @@ async function open(options: Partial<StudyOptions> = {}) {
   const app = startStudyApp(
     createUi(terminal.renderer, themeFor('dark', 'ascii')),
     {
+      blocks: [],
       topics: [],
       labs: [],
       questions: [],
@@ -142,24 +157,84 @@ async function open(options: Partial<StudyOptions> = {}) {
 
 test('the home says what there is, and what is still empty', async () => {
   await using screen = await open({labs: [lab('a', () => true, [])]});
-  const frame = await screen.shows('Labs');
+  const frame = await screen.shows('Browse');
   assert.match(frame, /Questions +none yet/);
-  // Ready to open the next lab.
-  assert.match(frame, /> Lab a/);
-  // What is not done yet needs no label.
-  assert.doesNotMatch(frame, /new|to do|solved/);
-  screen.press('down', 'enter');
-  await screen.shows('> Questions');
+  // The labs have a screen of their own.
+  assert.doesNotMatch(frame, /Lab a/);
+  screen.press(...TO_LABS, 'enter');
+  assert.match(await screen.shows('More labs'), /> Lab a/);
   screen.press('q');
   assert.deepEqual(screen.quits, ['quit']);
+});
+
+test('the home says where the person is in the track', async () => {
+  await using screen = await open({
+    blocks: [BLOCK, {title: 'Rest', topics: ['later'], lab: 'end'}],
+    topics: [TOPIC, {...TOPIC, id: 'later', title: 'Another thing'}],
+    labs: [lab('a', () => true, []), lab('join', () => true, [])],
+  });
+  const frame = await screen.shows('Topic 1 of 2');
+  assert.match(frame, /Block 1 of 2: Paths/);
+  assert.match(frame, /This or that/);
+  assert.match(frame, /> 1 Try first +1 questions? +next/);
+  assert.match(frame, /5 Remember +1 cards?/);
+});
+
+test('the map of topics opens any of them, and keeps the order', async () => {
+  await using screen = await open({
+    blocks: [{...BLOCK, topics: ['topic', 'later']}],
+    topics: [TOPIC, {...TOPIC, id: 'later', title: 'Another thing'}],
+    labs: [lab('a', () => true, []), lab('join', () => true, [])],
+  });
+  await screen.shows('Topic 1 of 2');
+  screen.press(...Array.from({length: 5}, () => 'down'), 'enter');
+  const map = await screen.shows('All topics');
+  assert.match(map, /> +1 This or that +you are here/);
+  assert.match(map, /Lab: Lab join/);
+  screen.press('down', 'enter');
+  assert.match(await screen.shows('Topic 2 of 2'), /Another thing/);
+});
+
+test('a lesson goes by parts, and says which one it is', async () => {
+  await using screen = await open({
+    blocks: [BLOCK],
+    topics: [{...TOPIC, note: '**First**\n\nStart here.\n\n**Then**\n\nEnd.'}],
+  });
+  screen.press('down', 'enter');
+  const first = await screen.shows('part 1 of 2');
+  assert.match(first, /Topic 1 of 1 \| Step 2 of 5: Read/);
+  assert.match(first, /Start here/);
+  assert.doesNotMatch(first, /End\.|It says so/);
+  screen.press('enter');
+  assert.match(await screen.shows('part 2 of 2'), /It says so/);
+  assert.deepEqual(screen.saved, []);
+  screen.press('enter');
+  await screen.shows('Browse');
+  assert.equal(screen.saved.length, 1);
+});
+
+test('a block ends with the lab that joins its topics', async () => {
+  const seen = {box: 1, seenAt: '2027-01-01T11:00:00.000Z'};
+  await using screen = await open({
+    blocks: [BLOCK],
+    topics: [TOPIC],
+    labs: [lab('join', () => true, [])],
+    progress: {
+      ...NO_PROGRESS,
+      reviews: {topic: seen, one: seen, two: seen, a: seen, card: seen},
+    },
+  });
+  assert.match(await screen.shows('joins the block'), /Lab join/);
+  screen.press('enter');
+  assert.match(await screen.shows('Ready'), /Block 1 of 1: Paths/);
 });
 
 test('practice explains each answer and keeps it', async () => {
   await using screen = await open({
     questions: [question('one', 'secure'), question('two', 'cost')],
   });
-  await screen.shows('Theory');
-  screen.press('enter');
+  await screen.shows('Review');
+  screen.press(...TO_QUESTIONS, 'enter');
   const asked = await screen.shows('Ask one');
   assert.doesNotMatch(asked, /Because|It says so/);
   screen.press('enter');
@@ -190,6 +265,7 @@ test('practice explains each answer and keeps it', async () => {
 
 test('a topic leads from the first try to the cards', async () => {
   await using screen = await open({
+    blocks: [BLOCK],
     topics: [TOPIC],
     questions: [question('one', 'secure'), question('two', 'cost')],
     flashcards: [CARD],
@@ -228,11 +304,11 @@ test('a topic leads from the first try to the cards', async () => {
   screen.press('enter');
   await screen.shows('A thing.');
   screen.press('y');
-  assert.match(await screen.shows('5 Remember'), /5 Remember +v/);
+  assert.match(await screen.shows('joins the block'), /1 of 1 done/);
 });
 
 test('leaving a note with esc does not count it as read', async () => {
-  await using screen = await open({topics: [TOPIC]});
+  await using screen = await open({blocks: [BLOCK], topics: [TOPIC]});
   screen.press('down', 'enter');
   await screen.shows('Choose this.');
   screen.press('esc');
@@ -242,7 +318,7 @@ test('leaving a note with esc does not count it as read', async () => {
 
 test('a mistake in the exam opens the topic again', async () => {
   await using screen = await open({questions: [question('one', 'secure')]});
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   await screen.shows('00:02:00');
   screen.press('down', 'enter', 'f');
   await screen.shows('0%');
@@ -251,7 +327,7 @@ test('a mistake in the exam opens the topic again', async () => {
 
 test('a question with two answers waits for both', async () => {
   await using screen = await open({questions: [question('two', 'secure', 2)]});
-  screen.press('enter');
+  screen.press(...TO_QUESTIONS, 'enter');
   await screen.shows('Choose 2');
   screen.press(' ', 'enter');
   assert.doesNotMatch(await screen.shows('Choose 2'), /Because/);
@@ -263,7 +339,7 @@ test('the exam hides the answers, grades by domain and lets review', async () =>
   await using screen = await open({
     questions: [question('one', 'secure'), question('two', 'cost')],
   });
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   assert.match(await screen.shows('00:04:00'), /1\/2/);
   screen.press('enter');
   assert.doesNotMatch(await screen.shows('2/2'), /Because/);
@@ -286,7 +362,7 @@ test('the exam hides the answers, grades by domain and lets review', async () =>
 
 test('the exam ends by itself when the time is over', async () => {
   await using screen = await open({questions: [question('one', 'secure')]});
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   await screen.shows('00:02:00');
   screen.pass(3);
   await screen.shows('0%');
@@ -294,7 +370,7 @@ test('the exam ends by itself when the time is over', async () => {
 
 test('leaving the exam asks first and saves nothing', async () => {
   await using screen = await open({questions: [question('one', 'secure')]});
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   await screen.shows('00:02:00');
   screen.press('esc');
   await screen.shows('Leave the exam?');
@@ -309,7 +385,7 @@ test('leaving the exam asks first and saves nothing', async () => {
 
 test('quitting asks first only when something would be lost', async () => {
   await using screen = await open({questions: [question('one', 'secure')]});
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   await screen.shows('00:02:00');
   screen.press('q');
   await screen.shows('Quit?');
@@ -320,7 +396,7 @@ test('quitting asks first only when something would be lost', async () => {
 
 test('the time ends the exam even with a question open over it', async () => {
   await using screen = await open({questions: [question('one', 'secure')]});
-  screen.press('down', 'down', 'enter');
+  screen.press(...TO_EXAM, 'enter');
   await screen.shows('00:02:00');
   screen.press('esc');
   await screen.shows('Leave the exam?');
@@ -334,7 +410,7 @@ test('? explains the keys of any screen, and esc closes it', async () => {
   await screen.shows('Keys');
   screen.press('esc');
   await screen.hides('Keys');
-  screen.press('down', 'enter');
+  screen.press(...TO_CARDS, 'enter');
   await screen.shows('What is it?');
   screen.press('?');
   assert.match(await screen.shows('Keys'), /q +quit/);
@@ -342,14 +418,14 @@ test('? explains the keys of any screen, and esc closes it', async () => {
 
 test('a card shows its back only when turned', async () => {
   await using screen = await open({flashcards: [CARD]});
-  screen.press('down', 'enter');
+  screen.press(...TO_CARDS, 'enter');
   assert.doesNotMatch(await screen.shows('What is it?'), /A thing/);
   screen.press('y');
   assert.doesNotMatch(await screen.shows('What is it?'), /A thing/);
   screen.press('enter');
   await screen.shows('A thing.');
   screen.press('y');
-  assert.match(await screen.shows('Theory'), /Flashcards +v/);
+  assert.match(await screen.shows('Review'), /Flashcards +v/);
   assert.equal(screen.saved[0]?.reviews['card']?.box, 1);
 });
 
@@ -357,20 +433,22 @@ test('a solved lab is kept, and coming back does not restart it', async () => {
   const setups: string[] = [];
   let isSolved = false;
   await using screen = await open({labs: [lab('a', () => isSolved, setups)]});
+  screen.press(...TO_LABS, 'enter');
+  await screen.shows('> Lab a');
   screen.press('enter');
   await screen.shows('Ready');
   screen.press('c');
   await screen.shows('Not yet');
   assert.equal(screen.saved.length, 0);
   screen.press('esc');
-  await screen.shows('Lab a');
+  await screen.shows('All labs');
   isSolved = true;
   screen.press('enter');
   await screen.shows('Not yet');
   screen.press('c');
   await screen.shows('Solved');
   screen.press('esc');
-  assert.match(await screen.shows('Labs'), /Lab a +v/);
+  assert.match(await screen.shows('All labs'), /Lab a +v/);
   assert.deepEqual(setups, ['a']);
   assert.equal(screen.saved[0]?.reviews['a']?.box, 1);
 });
@@ -382,6 +460,6 @@ test('says when the progress could not be saved', async () => {
       throw new Error('disk full');
     },
   });
-  screen.press('down', 'enter', 'enter', 'n');
+  screen.press(...TO_CARDS, 'enter', 'enter', 'n');
   await screen.shows('disk full');
 });

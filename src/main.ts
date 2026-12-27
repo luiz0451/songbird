@@ -3,6 +3,7 @@ import about from '../package.json' with {type: 'json'};
 import {createCliRenderer} from '@opentui/core';
 import {FLASHCARDS} from './content/flashcards.ts';
 import {QUESTIONS} from './content/questions.ts';
+import {BLOCKS} from './content/blocks.ts';
 import {TOPICS} from './content/topics.ts';
 import {createAws, labAccountId, localAwsEnv} from './floci/aws.ts';
 import {FlociStartError, startFloci} from './floci/start.ts';
@@ -58,6 +59,7 @@ const theme =
 const sessions: LabSession[] = [];
 
 const app = startStudyApp(createUi(renderer, theme), {
+  blocks: BLOCKS,
   topics: TOPICS,
   labs: LABS,
   questions: QUESTIONS,

@@ -134,6 +134,7 @@ export interface LabScreenOptions {
   /** Environment of the commands the person runs. */
   env: NodeJS.ProcessEnv;
   confirm: Confirm;
+  place?: string;
   leave: () => void;
   onClose?: () => void;
 }
@@ -141,7 +142,7 @@ export interface LabScreenOptions {
 export function createLabScreen(
   ui: Ui,
   session: LabSession,
-  {env, confirm, leave, onClose}: LabScreenOptions,
+  {env, confirm, place, leave, onClose}: LabScreenOptions,
 ): Screen & AccountView {
   const {renderer, theme} = ui;
   const {lab} = session;
@@ -154,7 +155,7 @@ export function createLabScreen(
   const labKeys = lab.template
     ? LAB_KEYS.toSpliced(2, 0, ['e', 'template'])
     : LAB_KEYS;
-  const layout = createLayout(ui, lab.title, labKeys);
+  const layout = createLayout(ui, lab.title, labKeys, place);
   const noticeTitle = new TextRenderable(renderer, {});
   const noticeText = createMarkdown(ui, '');
   const notice = new BoxRenderable(renderer, {visible: false, gap: 1});

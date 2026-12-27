@@ -9,7 +9,7 @@ import {themeFor, type Theme} from './theme.ts';
 async function draw(theme: Theme, height = 40, width = 110) {
   await using terminal = await createTestRenderer({width, height});
   const screen = createHomeScreen(createUi(terminal.renderer, theme), {
-    entries: [{group: 'Labs', title: 'One', detail: []}],
+    entries: [{title: 'One', detail: []}],
     selected: 0,
     onSelect: () => {},
     status: [],

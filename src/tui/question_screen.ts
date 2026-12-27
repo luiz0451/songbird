@@ -36,6 +36,7 @@ export type QuestionMode =
 
 export interface QuestionOptions {
   title: string;
+  place?: string;
   mode: QuestionMode;
   /** After the last question, or when the time is over. */
   onFinish: () => void;
@@ -53,14 +54,14 @@ function clock(ms: number): string {
 export function createQuestionScreen(
   ui: Ui,
   quiz: Quiz,
-  {title, mode, onFinish, leave, confirm}: QuestionOptions,
+  {title, place, mode, onFinish, leave, confirm}: QuestionOptions,
 ): Screen {
   const {renderer, theme} = ui;
   const {symbols} = theme;
   const isExam = mode.kind === 'exam';
   let isRevealed = mode.kind === 'review';
 
-  const layout = createLayout(ui, title, []);
+  const layout = createLayout(ui, title, [], place);
   const question = createMarkdown(ui, '');
   const asks = new TextRenderable(renderer, {fg: theme.muted});
   const above = new BoxRenderable(renderer, {gap: 1, flexShrink: 0});
