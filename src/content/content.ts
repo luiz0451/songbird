@@ -37,6 +37,24 @@ export interface Question {
   source: Source;
 }
 
+/** One decision of the exam, studied in the system where it shows up. */
+export interface Topic {
+  /** Never changes: that the note was read is kept under it. */
+  id: string;
+  /** Task statements of the exam guide. */
+  tasks: readonly string[];
+  title: string;
+  /** Markdown: the whole system first, then the piece to choose. */
+  note: string;
+  sources: readonly Source[];
+  /** Questions to try before reading. */
+  probe: readonly string[];
+  lab: string;
+  /** More questions, for after the lab. */
+  practice: readonly string[];
+  cards: readonly string[];
+}
+
 export interface Flashcard {
   /** Never changes: the progress of the person is kept under it. */
   id: string;

@@ -3,11 +3,18 @@ import {test} from 'node:test';
 import {LABS} from '../labs/labs.ts';
 import {FLASHCARDS} from './flashcards.ts';
 import {QUESTIONS} from './questions.ts';
+import {TOPICS} from './topics.ts';
+
+function idsOf(items: ReadonlyArray<{id: string}>): Set<string> {
+  return new Set(items.map(({id}) => id));
+}
 
 const AWS_DOCS = 'https://docs.aws.amazon.com/';
 
 test('every id is used once, since the progress is kept under it', () => {
-  const ids = [...LABS, ...QUESTIONS, ...FLASHCARDS].map(({id}) => id);
+  const ids = [...LABS, ...QUESTIONS, ...FLASHCARDS, ...TOPICS].map(
+    ({id}) => id,
+  );
   assert.deepEqual(
     ids.filter((id, index) => ids.indexOf(id) !== index),
     [],
@@ -28,8 +35,29 @@ test('every question can be answered and explains each option', () => {
   }
 });
 
+test('a topic only names what exists', () => {
+  const [questions, cards, labs] = [QUESTIONS, FLASHCARDS, LABS].map(idsOf);
+  for (const {id, probe, practice, cards: cardIds, lab} of TOPICS) {
+    assert.ok(
+      [...probe, ...practice].every(item => questions?.has(item)),
+      id,
+    );
+    assert.ok(
+      cardIds.every(item => cards?.has(item)),
+      id,
+    );
+    assert.ok(labs?.has(lab), id);
+  }
+});
+
 test('everything quotes the AWS documentation', () => {
-  for (const {id, source} of [...QUESTIONS, ...FLASHCARDS]) {
+  for (const {id, source} of [
+    ...QUESTIONS,
+    ...FLASHCARDS,
+    ...TOPICS.flatMap(({id: topic, sources}) =>
+      sources.map(item => ({id: topic, source: item})),
+    ),
+  ]) {
     assert.ok(source.url.startsWith(AWS_DOCS), id);
     assert.ok(source.quote.length > 20, id);
   }
