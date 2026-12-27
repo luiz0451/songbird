@@ -4,5 +4,6 @@
   "singleQuote": true,
   "bracketSpacing": false,
   "trailingComma": "all",
-  "arrowParens": "avoid"
+  "arrowParens": "avoid",
+  "ignorePatterns": [".agents/", ".claude/"]
 }
