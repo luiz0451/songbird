@@ -8,6 +8,7 @@ import {DR_1} from './dr_1.ts';
 import {IAM_1} from './iam_1.ts';
 import {IAM_2} from './iam_2.ts';
 import {IAM_3} from './iam_3.ts';
+import {JOIN_ACCESS} from './join_access.ts';
 import {JOIN_APPLICATION} from './join_application.ts';
 import {KMS_1} from './kms_1.ts';
 import type {Lab} from './lab.ts';
@@ -52,5 +53,6 @@ export const LABS: readonly Lab[] = [
   STREAM_1,
   COST_1,
   DMS_1,
+  JOIN_ACCESS,
   JOIN_APPLICATION,
 ];
