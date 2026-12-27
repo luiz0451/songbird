@@ -36,8 +36,16 @@ The icons need a [Nerd Font](https://www.nerdfonts.com). Without one, use
 
 ## Contribute
 
-`pnpm verify` runs every check, with Floci up. [AGENTS.md](AGENTS.md) has the
-architecture and how to add a lab, a question or a card.
+**Songbird is looking for people to build the other AWS certifications.** If you
+are studying for one, or already passed, open an
+[issue](https://github.com/luiz0451/songbird/issues) saying which. The code
+knows one exam today, so the first pull request for a new one starts there.
+
+Labs, questions and flashcards for SAA-C03 are welcome too. Write original
+questions: nothing copied from the exam, courses or other mock exams.
+
+[AGENTS.md](AGENTS.md) has the architecture and how to add each one.
+`pnpm verify` runs every check, with Floci up.
 
 Copyright (C) 2026 luiz0451. Licensed under the [GPL](LICENSE), version 3 or
 later. Songbird is not affiliated with Amazon Web Services.
