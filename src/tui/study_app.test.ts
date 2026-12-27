@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {setTimeout} from 'node:timers/promises';
 import {createTestRenderer} from '@opentui/core/testing';
-import type {Domain, Flashcard, Question} from '../content/content.ts';
+import type {Domain, Flashcard, Question, Topic} from '../content/content.ts';
 import {createAws} from '../floci/aws.ts';
 import type {Lab} from '../labs/lab.ts';
 import {LabSession} from '../labs/session.ts';
@@ -35,6 +35,18 @@ const CARD: Flashcard = {
   source: SOURCE,
 };
 
+const TOPIC: Topic = {
+  id: 'topic',
+  tasks: ['4.4'],
+  title: 'This or that',
+  note: 'Choose this.',
+  sources: [SOURCE],
+  probe: ['one'],
+  lab: 'a',
+  practice: ['two'],
+  cards: ['card'],
+};
+
 function lab(id: string, solved: () => boolean, setups: string[]): Lab {
   return {
     id,
@@ -64,6 +76,7 @@ async function open(options: Partial<StudyOptions> = {}) {
   const app = startStudyApp(
     createUi(terminal.renderer, themeFor('dark', 'ascii')),
     {
+      topics: [],
       labs: [],
       questions: [],
       flashcards: [],
@@ -129,15 +142,14 @@ async function open(options: Partial<StudyOptions> = {}) {
 
 test('the home says what there is, and what is still empty', async () => {
   await using screen = await open({labs: [lab('a', () => true, [])]});
-  const frame = await screen.shows('Labs: Design Secure Architectures');
+  const frame = await screen.shows('Labs');
   assert.match(frame, /Questions +none yet/);
   // Ready to open the next lab.
-  assert.match(frame, /> Lab a +new/);
-  assert.match(frame, /0\/1 labs solved/);
-  // Beside the list, what the chosen row is about.
-  assert.match(frame, /Brief of a/);
+  assert.match(frame, /> Lab a/);
+  // What is not done yet needs no label.
+  assert.doesNotMatch(frame, /new|to do|solved/);
   screen.press('down', 'enter');
-  assert.doesNotMatch(await screen.shows('> Questions'), /Brief of a/);
+  await screen.shows('> Questions');
   screen.press('q');
   assert.deepEqual(screen.quits, ['quit']);
 });
@@ -146,12 +158,15 @@ test('practice explains each answer and keeps it', async () => {
   await using screen = await open({
     questions: [question('one', 'secure'), question('two', 'cost')],
   });
-  await screen.shows('2 new');
+  await screen.shows('Theory');
   screen.press('enter');
   const asked = await screen.shows('Ask one');
   assert.doesNotMatch(asked, /Because|It says so/);
   screen.press('enter');
   const right = await screen.shows('Right');
+  // The result comes before the options, and on the margin of the header.
+  assert.match(right, /^ {2}Right[^]*one option 0/m);
+  assert.match(right, /^ {2}Questions/m);
   assert.match(right, /Because 0/);
   assert.match(right, /It says so/);
   screen.press('enter');
@@ -171,6 +186,67 @@ test('practice explains each answer and keeps it', async () => {
       ['two', 0],
     ],
   );
+});
+
+test('a topic leads from the first try to the cards', async () => {
+  await using screen = await open({
+    topics: [TOPIC],
+    questions: [question('one', 'secure'), question('two', 'cost')],
+    flashcards: [CARD],
+    labs: [lab('a', () => true, [])],
+  });
+  assert.match(await screen.shows('1 Try first'), /> 1 Try first/);
+  screen.press('enter');
+  await screen.shows('Ask one');
+  screen.press('down', 'enter');
+  await screen.shows('Wrong');
+  screen.press('enter');
+  await screen.shows('> 2 Read');
+  screen.press('enter');
+  assert.match(await screen.shows('Choose this.'), /It says so/);
+  screen.press('enter');
+  await screen.shows('> 3 Repair');
+  screen.press('enter');
+  await screen.shows('Ready');
+  screen.press('c');
+  await screen.shows('Solved');
+  screen.press('esc');
+  await screen.shows('> 4 Practice');
+  screen.press('enter');
+  // The one that went wrong comes back with the new one.
+  assert.match(await screen.shows('Ask one'), /1\/2/);
+  screen.press('enter');
+  await screen.shows('Right');
+  screen.press('enter');
+  await screen.shows('Ask two');
+  screen.press('enter');
+  await screen.shows('Right');
+  screen.press('enter');
+  await screen.shows('> 5 Remember');
+  screen.press('enter');
+  await screen.shows('What is it?');
+  screen.press('enter');
+  await screen.shows('A thing.');
+  screen.press('y');
+  assert.match(await screen.shows('5 Remember'), /5 Remember +v/);
+});
+
+test('leaving a note with esc does not count it as read', async () => {
+  await using screen = await open({topics: [TOPIC]});
+  screen.press('down', 'enter');
+  await screen.shows('Choose this.');
+  screen.press('esc');
+  await screen.shows('2 Read');
+  assert.deepEqual(screen.saved, []);
+});
+
+test('a mistake in the exam opens the topic again', async () => {
+  await using screen = await open({questions: [question('one', 'secure')]});
+  screen.press('down', 'down', 'enter');
+  await screen.shows('00:02:00');
+  screen.press('down', 'enter', 'f');
+  await screen.shows('0%');
+  assert.equal(screen.saved.at(-1)?.reviews['one']?.box, 0);
 });
 
 test('a question with two answers waits for both', async () => {
@@ -273,7 +349,7 @@ test('a card shows its back only when turned', async () => {
   screen.press('enter');
   await screen.shows('A thing.');
   screen.press('y');
-  await screen.shows('all done for now');
+  assert.match(await screen.shows('Theory'), /Flashcards +v/);
   assert.equal(screen.saved[0]?.reviews['card']?.box, 1);
 });
 
@@ -294,7 +370,7 @@ test('a solved lab is kept, and coming back does not restart it', async () => {
   screen.press('c');
   await screen.shows('Solved');
   screen.press('esc');
-  await screen.shows('v solved');
+  assert.match(await screen.shows('Labs'), /Lab a +v/);
   assert.deepEqual(setups, ['a']);
   assert.equal(screen.saved[0]?.reviews['a']?.box, 1);
 });

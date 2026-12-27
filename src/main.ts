@@ -2,6 +2,7 @@ import {parseArgs} from 'node:util';
 import {createCliRenderer} from '@opentui/core';
 import {FLASHCARDS} from './content/flashcards.ts';
 import {QUESTIONS} from './content/questions.ts';
+import {TOPICS} from './content/topics.ts';
 import {createAws, labAccountId, localAwsEnv} from './floci/aws.ts';
 import {watchInfra} from './infra/watch.ts';
 import {LABS} from './labs/labs.ts';
@@ -43,6 +44,7 @@ const theme =
 const sessions: LabSession[] = [];
 
 const app = startStudyApp(createUi(renderer, theme), {
+  topics: TOPICS,
   labs: LABS,
   questions: QUESTIONS,
   flashcards: FLASHCARDS,
