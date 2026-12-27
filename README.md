@@ -8,24 +8,36 @@ local AWS emulator: no AWS account, no cost.
 The content today is for the Solutions Architect Associate exam (SAA-C03):
 labs, questions with a quote of the AWS documentation, and flashcards.
 
-## Run
+## Install
 
-You need Docker, [Node.js](https://nodejs.org) 26.4 or later,
-[pnpm](https://pnpm.io) and the
+You need [Docker](https://docs.docker.com/get-started/get-docker/), open, and the
 [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
 
+macOS, with [Homebrew](https://brew.sh):
+
 ```sh
-git clone https://github.com/luiz0451/songbird.git
-cd songbird
-pnpm install
-pnpm start
+brew install luiz0451/tap/songbird
 ```
 
-The icons need a [Nerd Font](https://www.nerdfonts.com). Without one, use
-`pnpm start --ascii`. Press `?` in any screen for the keys.
+Linux:
 
-`docker compose down` stops the emulator. Your progress stays in
-`~/.local/share/songbird/progress.json`.
+```sh
+curl -fsSL https://raw.githubusercontent.com/luiz0451/songbird/master/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/luiz0451/songbird/master/install.ps1 | iex
+```
+
+Then run `songbird`. The first time, Docker downloads Floci.
+
+The icons need a [Nerd Font](https://www.nerdfonts.com). Without one, use
+`songbird --ascii`. Press `?` in any screen for the keys.
+
+`docker compose -p songbird down` stops the emulator. Your progress stays in
+`.local/share/songbird/progress.json`, in your home folder.
 
 ## Safety
 
@@ -43,6 +55,16 @@ knows one exam today, so the first pull request for a new one starts there.
 
 Labs, questions and flashcards for SAA-C03 are welcome too. Write original
 questions: nothing copied from the exam, courses or other mock exams.
+
+To run from the source you need [Node.js](https://nodejs.org) 26.4 or later and
+[pnpm](https://pnpm.io):
+
+```sh
+git clone https://github.com/luiz0451/songbird.git
+cd songbird
+pnpm install
+pnpm start
+```
 
 [AGENTS.md](AGENTS.md) has the architecture and how to add each one.
 `pnpm verify` runs every check, with Floci up.

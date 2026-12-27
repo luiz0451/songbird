@@ -13,16 +13,28 @@ infrastructure, and the program checks it. There is no website.
 | `pnpm format` | Formats everything                                     |
 | `pnpm test`   | Tests. Just one: `node --test src/path/x.test.ts`      |
 
-Node runs the `.ts` files directly. There is no build. Tests need Floci
-running: `docker compose up -d --wait`.
+Node runs the `.ts` files directly. Only a release has a build: Bun puts the
+program in one file for each system. Tests need Floci running:
+`docker compose -f compose.json up -d --wait`.
 
 ## Stack
 
 - pnpm, Node 26, TypeScript 7 (the native compiler, formerly tsgo).
 - oxlint with type-aware rules, oxfmt, `node:test`.
-- TUI: `@opentui/core`. AWS: SDK v3. Infrastructure: Floci in `compose.yaml`.
+- TUI: `@opentui/core`. AWS: SDK v3. Infrastructure: Floci in `compose.json`.
 
-Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or a bundler.
+Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or another
+bundler.
+
+## Release
+
+1. Change `version` in `package.json` and commit.
+2. Push the tag, `v` and the version. `.github/workflows/release.yaml` runs
+   every check, builds for each system and publishes on GitHub Releases.
+3. Copy the version and the new checksums to `Formula/songbird.rb` in
+   `luiz0451/homebrew-tap`.
+
+`install.sh` and `install.ps1` always take the last release.
 
 ## Architecture
 
