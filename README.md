@@ -8,7 +8,8 @@ needed.
 
 ## Use
 
-Requires Node 26.4+, pnpm, Docker and the AWS CLI (`brew install awscli`).
+Requires Node 26.4+, pnpm, Docker and version 2 of the AWS CLI
+(`brew install awscli`).
 
 ```sh
 pnpm install

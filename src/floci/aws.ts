@@ -57,9 +57,13 @@ export function createAws(accountId: string = DEFAULT_ACCOUNT_ID): Aws {
   };
 }
 
+/** Nothing listens here, so whatever tries to leave the machine fails. */
+const NOWHERE = 'http://127.0.0.1:9';
+
 /**
- * Environment for commands where the AWS CLI talks to the emulator. Drops every
- * AWS variable of the machine, since a leftover one could reach a real account.
+ * Environment for commands where the AWS CLI talks to the emulator. The
+ * endpoint is not enough: version 1 of the CLI ignores it for SQS and calls the
+ * real AWS. So the way out is closed, and the real credentials are hidden.
  */
 export function localAwsEnv(
   {accountId}: Pick<Aws, 'accountId'>,
@@ -67,7 +71,7 @@ export function localAwsEnv(
 ): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(
-      Object.entries(machine).filter(([name]) => !name.startsWith('AWS_')),
+      Object.entries(machine).filter(([name]) => !/^AWS_|_PROXY$/i.test(name)),
     ),
     AWS_ENDPOINT_URL: FLOCI_URL,
     AWS_DEFAULT_REGION: REGION,
@@ -75,5 +79,10 @@ export function localAwsEnv(
     AWS_SECRET_ACCESS_KEY: SECRET,
     // Keeps the output of the CLI in the terminal instead of in `less`.
     AWS_PAGER: '',
+    AWS_CONFIG_FILE: '/dev/null',
+    AWS_SHARED_CREDENTIALS_FILE: '/dev/null',
+    HTTPS_PROXY: NOWHERE,
+    HTTP_PROXY: NOWHERE,
+    NO_PROXY: '127.0.0.1,localhost',
   };
 }

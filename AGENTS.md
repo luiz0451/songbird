@@ -80,6 +80,8 @@ does not run them without a build. Use string unions and declared fields.
 - Every AWS client comes from `src/floci/`, with an explicit local endpoint and
   fake credentials. Do not use the credentials of the machine: a lab must not
   reach a real account.
+- Commands of the person run with `localAwsEnv`, which also closes the way out
+  to the internet. The local endpoint alone does not hold every AWS CLI.
 - Published ports only on `127.0.0.1`.
 - Each test uses its own Floci account (12 digits). `000000000000` belongs to
   the person.
