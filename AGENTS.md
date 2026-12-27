@@ -86,7 +86,9 @@ does not run them without a build. Use string unions and declared fields.
 
 - New behavior or a bug starts with a test that fails for the right reason.
 - Test the result, not the implementation. Do not mock this project's modules.
-- Lab tests run against the real Floci.
+- Lab tests run against the real Floci. One that starts containers or networks
+  is a `.docker.test.ts`: those run one at a time, because each new network
+  reconnects Floci.
 - Do not turn off a rule, test or type to make `verify` pass. Fix the cause.
 
 ## Labs

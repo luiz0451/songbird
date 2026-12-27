@@ -11,7 +11,7 @@ import type {Lab} from './lab.ts';
 
 const DATABASE = 'orders';
 /** A database is a container, which takes some seconds to start. */
-const WAIT = {minDelay: 1, maxDelay: 2, maxWaitTime: 90};
+const WAIT = {minDelay: 1, maxDelay: 2, maxWaitTime: 40};
 
 async function databases({rds}: Aws): Promise<DBInstance[]> {
   const {DBInstances = []} = await rds.send(new DescribeDBInstancesCommand({}));

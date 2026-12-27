@@ -11,7 +11,7 @@
     "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/!(*.docker).test.ts\" && node --test --test-concurrency=1 \"src/**/*.docker.test.ts\"",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {
