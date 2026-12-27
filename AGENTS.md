@@ -28,14 +28,15 @@ Do not add ESLint, Prettier, Biome, Jest, Vitest, tsx, ts-node or a bundler.
 
 Create each folder when its first file exists.
 
-| Folder         | Responsibility                                                | May import |
-| -------------- | ------------------------------------------------------------- | ---------- |
-| `src/content/` | Questions and flashcards, data only                           | nothing    |
-| `src/study/`   | Mock exam and spaced review, pure functions                   | `content`  |
-| `src/floci/`   | Connection to the emulator and AWS clients                    | nothing    |
-| `src/labs/`    | Scenarios: brief, setup, checks and session                   | `floci`    |
-| `src/infra/`   | Finds what exists in the account: one reader for each service | `floci`    |
-| `src/tui/`     | Screens and keyboard, no business rules                       | all        |
+| Folder         | Responsibility                                                | May import         |
+| -------------- | ------------------------------------------------------------- | ------------------ |
+| `src/content/` | Questions and flashcards, data only                           | nothing            |
+| `src/study/`   | Mock exam and spaced review, pure functions                   | `content`          |
+| `src/floci/`   | Connection to the emulator and AWS clients                    | nothing            |
+| `src/labs/`    | Scenarios: brief, setup, checks and session                   | `content`, `floci` |
+| `src/storage/` | The progress file, the only thing kept on disk                | `study`            |
+| `src/infra/`   | Finds what exists in the account: one reader for each service | `floci`            |
+| `src/tui/`     | Screens and keyboard, no business rules                       | all                |
 
 No folder imports `tui`. Time, randomness and disk come in as parameters.
 
@@ -84,8 +85,8 @@ does not run them without a build. Use string unions and declared fields.
 - Commands of the person run with `localAwsEnv`, which also closes the way out
   to the internet. The local endpoint alone does not hold every AWS CLI.
 - Published ports only on `127.0.0.1`.
-- Each test uses its own Floci account (12 digits). `000000000000` belongs to
-  the person.
+- Each lab and each test has its own Floci account (12 digits). The ones that
+  start with `0` belong to the labs of the person.
 - Checks test behavior and accept any valid solution. If Floci only stores the
   configuration (NAT, routes, NACL), say so in the brief.
 - Every lab has at least two tests: it fails right after setup and passes with
@@ -93,9 +94,15 @@ does not run them without a build. Use string unions and declared fields.
 - The map of the account draws itself. For a new AWS service, add a reader in
   `src/infra/readers.ts` and its look in `src/tui/resource_views.ts`. Do not
   draw a map for one lab.
+- `esc` goes back one level, `q` quits and `?` lists the keys, in every screen.
+  `src/tui/app.ts` handles the last two, and `confirm` asks before a loss.
 - A glyph has a name in `src/tui/symbols.ts`, for Nerd Fonts and for ASCII. Do not
   write it in a screen.
 - A link in the map is what the configuration says. Do not show it as working.
+- Write a lab with the pieces of `src/labs/kit.ts` and add it to
+  `src/labs/labs.ts`. The home screen, the progress and the map come by
+  themselves.
+- An EC2 instance is a real container. A lab with one stops it in `teardown`.
 - Setup is repeatable and deletes only what it created.
 - The Floci console neither shows nor edits a policy embedded in a role. Check
   that a repair is possible there before suggesting it.
@@ -104,6 +111,9 @@ does not run them without a build. Use string unions and declared fields.
 
 - Everything in the repository is in English, with the wording of the AWS
   documentation and the exam.
+- A question goes in `src/content/questions.ts` and a card in
+  `src/content/flashcards.ts`. Nothing else changes.
+- The id of a lab, question or card never changes: the progress is kept under it.
 - Original questions, with a link and a literal quote of the AWS documentation.
 - Do not copy questions from the exam, courses or third-party mock exams.
 
