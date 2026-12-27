@@ -70,7 +70,12 @@ function sessionOf(credentials: Credentials): RoleSession {
   const config = configOf(credentials);
   const sts = new STSClient(config);
   return {
-    s3: new S3Client({...config, forcePathStyle: true}),
+    s3: new S3Client({
+      ...config,
+      forcePathStyle: true,
+      // For a bucket of another Region.
+      followRegionRedirects: true,
+    }),
     sqs: new SQSClient(config),
     async assume(RoleArn, ExternalId) {
       const {Credentials: given} = await sts.send(

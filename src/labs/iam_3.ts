@@ -2,11 +2,10 @@ import {
   CreateOpenIDConnectProviderCommand,
   EntityAlreadyExistsException,
   GetRoleCommand,
-  SimulateCustomPolicyCommand,
   UpdateAssumeRolePolicyCommand,
 } from '@aws-sdk/client-iam';
 import type {Aws} from '../floci/aws.ts';
-import {policyDocument, putRole} from './kit.ts';
+import {policyAllows, policyDocument, putRole} from './kit.ts';
 import type {Check, Lab} from './lab.ts';
 
 const ROLE = 'site-deploy';
@@ -19,44 +18,18 @@ function providerArn(accountId: string): string {
   return `arn:aws:iam::${accountId}:oidc-provider/${ISSUER}`;
 }
 
-/** The simulator takes no trust policy, so this makes it one it can read. */
-function asIdentityPolicy(trust: string, federated: string): string {
-  const {Statement}: {Statement: unknown} = JSON.parse(trust);
-  const statements: unknown[] = [Statement].flat();
-  return JSON.stringify({
-    Version: '2012-10-17',
-    Statement: statements.flatMap(statement => {
-      if (typeof statement !== 'object' || statement === null) return [];
-      const {Principal, ...rest}: {Principal?: unknown} = statement;
-      return JSON.stringify(Principal)?.includes(federated)
-        ? [{...rest, Resource: '*'}]
-        : [];
-    }),
-  });
-}
-
 /** Whether the trust policy lets in a token that says this. */
 async function trusts(
-  {iam, accountId}: Aws,
+  aws: Aws,
   subject: string,
   audience: string,
 ): Promise<boolean> {
-  const {Role} = await iam.send(new GetRoleCommand({RoleName: ROLE}));
+  const {Role} = await aws.iam.send(new GetRoleCommand({RoleName: ROLE}));
   const trust = decodeURIComponent(Role?.AssumeRolePolicyDocument ?? '{}');
-  const {EvaluationResults = []} = await iam.send(
-    new SimulateCustomPolicyCommand({
-      PolicyInputList: [asIdentityPolicy(trust, providerArn(accountId))],
-      ActionNames: [ACTION],
-      ContextEntries: Object.entries({sub: subject, aud: audience}).map(
-        ([key, value]) => ({
-          ContextKeyName: `${ISSUER}:${key}`,
-          ContextKeyValues: [value],
-          ContextKeyType: 'string',
-        }),
-      ),
-    }),
-  );
-  return EvaluationResults[0]?.EvalDecision === 'allowed';
+  return policyAllows(aws, trust, providerArn(aws.accountId), ACTION, {
+    [`${ISSUER}:sub`]: subject,
+    [`${ISSUER}:aud`]: audience,
+  });
 }
 
 function expectTrust(

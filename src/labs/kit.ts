@@ -11,21 +11,29 @@ import {
   CreateVpcCommand,
   DeleteInternetGatewayCommand,
   DeleteNatGatewayCommand,
+  DeleteNetworkAclCommand,
   DeleteRouteTableCommand,
+  DeleteSecurityGroupCommand,
   DeleteSubnetCommand,
   DeleteVpcCommand,
   DeleteVpcEndpointsCommand,
+  DeleteVpcPeeringConnectionCommand,
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeNatGatewaysCommand,
+  DescribeNetworkAclsCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcEndpointsCommand,
+  DescribeVpcPeeringConnectionsCommand,
   DescribeVpcsCommand,
   DetachInternetGatewayCommand,
   DisassociateRouteTableCommand,
   ModifyVpcAttributeCommand,
   ReleaseAddressCommand,
+  ReplaceNetworkAclAssociationCommand,
+  RevokeSecurityGroupIngressCommand,
   RunInstancesCommand,
   TerminateInstancesCommand,
   waitUntilInstanceTerminated,
@@ -45,6 +53,7 @@ import {
   RemoveRoleFromInstanceProfileCommand,
   NoSuchEntityException,
   PutRolePolicyCommand,
+  SimulateCustomPolicyCommand,
 } from '@aws-sdk/client-iam';
 import {
   CreateBucketCommand,
@@ -80,6 +89,46 @@ export interface StoredFile {
 
 export function policyDocument(...statements: readonly Statement[]): string {
   return JSON.stringify({Version: '2012-10-17', Statement: statements});
+}
+
+/**
+ * Whether a policy of a resource, or the trust policy of a role, lets this
+ * principal in. The simulator only takes policies of an identity, so the
+ * statements about the principal go in as one.
+ */
+export async function policyAllows(
+  {iam}: Aws,
+  document: string,
+  principal: string,
+  action: string,
+  context: Readonly<Record<string, string>>,
+): Promise<boolean> {
+  const {Statement}: {Statement?: unknown} = JSON.parse(document);
+  const statements: unknown[] = [Statement].flat();
+  const {EvaluationResults = []} = await iam.send(
+    new SimulateCustomPolicyCommand({
+      PolicyInputList: [
+        JSON.stringify({
+          Version: '2012-10-17',
+          Statement: statements.flatMap(statement => {
+            if (typeof statement !== 'object' || statement === null) return [];
+            const {Principal, ...rest}: {Principal?: unknown} = statement;
+            const names = JSON.stringify(Principal) ?? '';
+            return names.includes(principal) || names.includes('"*"')
+              ? [{...rest, Resource: '*'}]
+              : [];
+          }),
+        }),
+      ],
+      ActionNames: [action],
+      ContextEntries: Object.entries(context).map(([key, value]) => ({
+        ContextKeyName: key,
+        ContextKeyValues: [value],
+        ContextKeyType: 'string',
+      })),
+    }),
+  );
+  return EvaluationResults[0]?.EvalDecision === 'allowed';
 }
 
 export async function removeRole({iam}: Aws, RoleName: string): Promise<void> {
@@ -206,6 +255,56 @@ async function removeWaysOut(ec2: Aws['ec2'], VpcId: string): Promise<void> {
   }
 }
 
+async function removePeerings(ec2: Aws['ec2'], VpcId: string): Promise<void> {
+  const {VpcPeeringConnections = []} = await ec2.send(
+    new DescribeVpcPeeringConnectionsCommand({}),
+  );
+  for (const peering of VpcPeeringConnections) {
+    const {VpcPeeringConnectionId, Status} = peering;
+    const sides = [peering.AccepterVpcInfo, peering.RequesterVpcInfo];
+    if (Status?.Code === 'deleted') continue;
+    if (!sides.some(side => side?.VpcId === VpcId)) continue;
+    await ec2.send(
+      new DeleteVpcPeeringConnectionCommand({VpcPeeringConnectionId}),
+    );
+  }
+}
+
+/** The security groups and the network ACLs, but not the default ones. */
+async function removeFilters(ec2: Aws['ec2'], VpcId: string): Promise<void> {
+  const Filters = [{Name: 'vpc-id', Values: [VpcId]}];
+  const [{SecurityGroups = []}, {NetworkAcls = []}] = await Promise.all([
+    ec2.send(new DescribeSecurityGroupsCommand({Filters})),
+    ec2.send(new DescribeNetworkAclsCommand({Filters})),
+  ]);
+  const groups = SecurityGroups.filter(
+    ({GroupName}) => GroupName !== 'default',
+  );
+  // A group that a rule of another one names cannot be deleted.
+  for (const {GroupId, IpPermissions = []} of groups) {
+    if (!IpPermissions.length) continue;
+    await ec2.send(
+      new RevokeSecurityGroupIngressCommand({GroupId, IpPermissions}),
+    );
+  }
+  for (const {GroupId} of groups) {
+    await ec2.send(new DeleteSecurityGroupCommand({GroupId}));
+  }
+  const main = NetworkAcls.find(({IsDefault}) => IsDefault)?.NetworkAclId;
+  for (const {NetworkAclId, IsDefault, Associations = []} of NetworkAcls) {
+    if (IsDefault) continue;
+    for (const {NetworkAclAssociationId: AssociationId} of Associations) {
+      await ec2.send(
+        new ReplaceNetworkAclAssociationCommand({
+          AssociationId,
+          NetworkAclId: main,
+        }),
+      );
+    }
+    await ec2.send(new DeleteNetworkAclCommand({NetworkAclId}));
+  }
+}
+
 /** Removes the VPCs with this Name tag, and first what AWS says is in the way. */
 export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
   const {Vpcs = []} = await ec2.send(
@@ -227,6 +326,7 @@ export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
       );
     }
     await removeWaysOut(ec2, VpcId);
+    await removePeerings(ec2, VpcId);
     const [{Subnets = []}, {RouteTables = []}, {InternetGateways = []}] =
       await Promise.all([
         ec2.send(new DescribeSubnetsCommand({Filters})),
@@ -245,6 +345,7 @@ export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
       }
       await ec2.send(new DeleteRouteTableCommand({RouteTableId}));
     }
+    await removeFilters(ec2, VpcId);
     for (const {SubnetId} of Subnets) {
       await ec2.send(new DeleteSubnetCommand({SubnetId}));
     }
@@ -254,32 +355,58 @@ export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
       );
       await ec2.send(new DeleteInternetGatewayCommand({InternetGatewayId}));
     }
-    await ec2.send(new DeleteVpcCommand({VpcId}));
+    try {
+      await ec2.send(new DeleteVpcCommand({VpcId}));
+    } catch (error) {
+      // Floci leaves the network of the VPC, which can cut the answer. The SDK
+      // then asks again for what is already gone.
+      const isGone =
+        error instanceof Error && error.name === 'InvalidVpcID.NotFound';
+      if (!isGone) throw error;
+    }
   }
 }
 
-function named(ResourceType: ResourceType, Value: string) {
+export function named(ResourceType: ResourceType, Value: string) {
   return {
     TagSpecifications: [{ResourceType, Tags: [{Key: 'Name', Value}]}],
   };
 }
 
-/** A new VPC with one subnet that has a route to the internet. */
-export async function putPublicSubnet(
+/** A new VPC, or a new subnet inside one. Each gives its id. */
+export async function putVpc(
   {ec2}: Aws,
-  vpcName: string,
+  name: string,
+  CidrBlock: string,
 ): Promise<string> {
   const {Vpc} = await ec2.send(
-    new CreateVpcCommand({CidrBlock: '10.0.0.0/16', ...named('vpc', vpcName)}),
+    new CreateVpcCommand({CidrBlock, ...named('vpc', name)}),
   );
-  const VpcId = Vpc?.VpcId;
+  if (!Vpc?.VpcId) throw new Error(`No VPC ${name}`);
+  return Vpc.VpcId;
+}
+
+export async function putSubnet(
+  {ec2}: Aws,
+  VpcId: string,
+  name: string,
+  CidrBlock: string,
+): Promise<string> {
   const {Subnet} = await ec2.send(
-    new CreateSubnetCommand({
-      VpcId,
-      CidrBlock: '10.0.1.0/24',
-      ...named('subnet', 'public'),
-    }),
+    new CreateSubnetCommand({VpcId, CidrBlock, ...named('subnet', name)}),
   );
+  if (!Subnet?.SubnetId) throw new Error(`No subnet ${name}`);
+  return Subnet.SubnetId;
+}
+
+/** A new VPC with one subnet that has a route to the internet. */
+export async function putPublicSubnet(
+  aws: Aws,
+  vpcName: string,
+): Promise<string> {
+  const {ec2} = aws;
+  const VpcId = await putVpc(aws, vpcName, '10.0.0.0/16');
+  const subnetId = await putSubnet(aws, VpcId, 'public', '10.0.1.0/24');
   const {InternetGateway} = await ec2.send(
     new CreateInternetGatewayCommand({}),
   );
@@ -287,7 +414,7 @@ export async function putPublicSubnet(
   await ec2.send(new AttachInternetGatewayCommand({VpcId, InternetGatewayId}));
   const {RouteTables = []} = await ec2.send(
     new DescribeRouteTablesCommand({
-      Filters: [{Name: 'vpc-id', Values: [VpcId ?? '']}],
+      Filters: [{Name: 'vpc-id', Values: [VpcId]}],
     }),
   );
   await ec2.send(
@@ -297,8 +424,7 @@ export async function putPublicSubnet(
       GatewayId: InternetGatewayId,
     }),
   );
-  if (!Subnet?.SubnetId) throw new Error(`No subnet in the VPC ${vpcName}`);
-  return Subnet.SubnetId;
+  return subnetId;
 }
 
 /**
