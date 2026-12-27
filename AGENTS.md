@@ -134,6 +134,8 @@ does not run them without a build. Use string unions and declared fields.
 - A topic goes in `src/content/topics.ts`. It starts from the whole system, says
   how to decide, and names two questions to try first, a lab, more questions and
   cards. The home screen shows one topic at a time, the first with a step to do.
+- `docs/exam.md` has what the exam asks and the order of the topics. Mark the
+  topic there when it is done.
 - The id of a topic, lab, question or card never changes: the progress is kept under it.
 - Original questions, with a link and a literal quote of the AWS documentation.
 - Do not copy questions from the exam, courses or third-party mock exams.
