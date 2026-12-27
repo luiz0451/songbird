@@ -1,9 +1,10 @@
 {
-  "name": "sabatina",
+  "name": "songbird",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "docker compose up -d --wait && node src/main.ts",
     "typecheck": "tsc",
     "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt .",
@@ -11,6 +12,12 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "check:quotes": "node scripts/check_quotes.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-iam": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-sts": "^3.1197.0",
+    "@opentui/core": "^0.9.19"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
