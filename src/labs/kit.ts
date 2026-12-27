@@ -1,21 +1,31 @@
 /** Pieces to write a lab with. Nothing here knows a lab. */
 import {
+  AllocateAddressCommand,
+  AssociateRouteTableCommand,
   AttachInternetGatewayCommand,
   CreateInternetGatewayCommand,
+  CreateNatGatewayCommand,
   CreateRouteCommand,
+  CreateRouteTableCommand,
   CreateSubnetCommand,
   CreateVpcCommand,
   DeleteInternetGatewayCommand,
+  DeleteNatGatewayCommand,
   DeleteRouteTableCommand,
   DeleteSubnetCommand,
   DeleteVpcCommand,
+  DeleteVpcEndpointsCommand,
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
+  DescribeNatGatewaysCommand,
   DescribeRouteTablesCommand,
   DescribeSubnetsCommand,
+  DescribeVpcEndpointsCommand,
   DescribeVpcsCommand,
   DetachInternetGatewayCommand,
   DisassociateRouteTableCommand,
+  ModifyVpcAttributeCommand,
+  ReleaseAddressCommand,
   RunInstancesCommand,
   TerminateInstancesCommand,
   waitUntilInstanceTerminated,
@@ -174,6 +184,28 @@ export function expectAccess(
   };
 }
 
+/** The endpoints, and the NAT gateways with their addresses. */
+async function removeWaysOut(ec2: Aws['ec2'], VpcId: string): Promise<void> {
+  const Filters = [{Name: 'vpc-id', Values: [VpcId]}];
+  const [{VpcEndpoints = []}, {NatGateways = []}] = await Promise.all([
+    ec2.send(new DescribeVpcEndpointsCommand({Filters})),
+    ec2.send(new DescribeNatGatewaysCommand({Filter: Filters})),
+  ]);
+  const VpcEndpointIds = VpcEndpoints.flatMap(
+    ({VpcEndpointId}) => VpcEndpointId ?? [],
+  );
+  if (VpcEndpointIds.length) {
+    await ec2.send(new DeleteVpcEndpointsCommand({VpcEndpointIds}));
+  }
+  for (const {NatGatewayId, State, NatGatewayAddresses = []} of NatGateways) {
+    if (State === 'deleted') continue;
+    await ec2.send(new DeleteNatGatewayCommand({NatGatewayId}));
+    for (const {AllocationId} of NatGatewayAddresses) {
+      await ec2.send(new ReleaseAddressCommand({AllocationId}));
+    }
+  }
+}
+
 /** Removes the VPCs with this Name tag, and first what AWS says is in the way. */
 export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
   const {Vpcs = []} = await ec2.send(
@@ -194,6 +226,7 @@ export async function removeVpc({ec2}: Aws, name: string): Promise<void> {
         {InstanceIds},
       );
     }
+    await removeWaysOut(ec2, VpcId);
     const [{Subnets = []}, {RouteTables = []}, {InternetGateways = []}] =
       await Promise.all([
         ec2.send(new DescribeSubnetsCommand({Filters})),
@@ -265,6 +298,56 @@ export async function putPublicSubnet(
     }),
   );
   if (!Subnet?.SubnetId) throw new Error(`No subnet in the VPC ${vpcName}`);
+  return Subnet.SubnetId;
+}
+
+/**
+ * A subnet in the VPC of the public one, with its own route table, that goes
+ * out through a NAT gateway.
+ */
+export async function putPrivateSubnet(
+  {ec2}: Aws,
+  publicSubnetId: string,
+): Promise<string> {
+  const {Subnets = []} = await ec2.send(
+    new DescribeSubnetsCommand({SubnetIds: [publicSubnetId]}),
+  );
+  const VpcId = Subnets[0]?.VpcId;
+  const {Subnet} = await ec2.send(
+    new CreateSubnetCommand({
+      VpcId,
+      CidrBlock: '10.0.2.0/24',
+      ...named('subnet', 'private'),
+    }),
+  );
+  if (!Subnet?.SubnetId) throw new Error(`No private subnet in ${VpcId}`);
+  const {AllocationId} = await ec2.send(
+    new AllocateAddressCommand({Domain: 'vpc'}),
+  );
+  const {NatGateway} = await ec2.send(
+    new CreateNatGatewayCommand({SubnetId: publicSubnetId, AllocationId}),
+  );
+  const {RouteTable} = await ec2.send(
+    new CreateRouteTableCommand({VpcId, ...named('route-table', 'private')}),
+  );
+  const RouteTableId = RouteTable?.RouteTableId;
+  await ec2.send(
+    new CreateRouteCommand({
+      RouteTableId,
+      DestinationCidrBlock: '0.0.0.0/0',
+      NatGatewayId: NatGateway?.NatGatewayId,
+    }),
+  );
+  await ec2.send(
+    new AssociateRouteTableCommand({RouteTableId, SubnetId: Subnet.SubnetId}),
+  );
+  // AWS refuses the private DNS of an endpoint without both.
+  for (const attribute of [
+    {EnableDnsSupport: {Value: true}},
+    {EnableDnsHostnames: {Value: true}},
+  ]) {
+    await ec2.send(new ModifyVpcAttributeCommand({VpcId, ...attribute}));
+  }
   return Subnet.SubnetId;
 }
 
