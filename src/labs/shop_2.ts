@@ -1,6 +1,5 @@
-import {readNetwork} from '../infra/network.ts';
-import type {Destination, Via} from '../infra/path.ts';
 import {
+  expectPath,
   policyDocument,
   putFile,
   putQueue,
@@ -8,7 +7,7 @@ import {
   removeVpc,
   runInstance,
 } from './kit.ts';
-import type {Check, Lab} from './lab.ts';
+import type {Lab} from './lab.ts';
 import {putStack, stackResource} from './stack.ts';
 
 const VPC = 'shop';
@@ -101,22 +100,6 @@ Resources:
       ServiceName: !Sub com.amazonaws.\${AWS::Region}.s3
       RouteTableIds: [!Ref PublicRoutes]
 `;
-
-/** Reads the configuration, since Floci does not route by it. */
-function expectPath(name: string, to: Destination, via: Via): Check {
-  return {
-    name,
-    async passes(aws) {
-      const worker = (await readNetwork(aws)).find(
-        item => item.kind === 'subnet' && item.name === 'private',
-      );
-      return (
-        worker?.kind === 'subnet' &&
-        worker.paths.some(path => path.to === to && path.via === via)
-      );
-    },
-  };
-}
 
 export const SHOP_2: Lab = {
   id: 'shop-2',

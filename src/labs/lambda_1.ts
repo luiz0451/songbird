@@ -1,18 +1,20 @@
 import {
   CreateEventSourceMappingCommand,
-  CreateFunctionCommand,
-  DeleteEventSourceMappingCommand,
-  DeleteFunctionCommand,
   GetFunctionCommand,
-  ListEventSourceMappingsCommand,
-  ResourceNotFoundException,
 } from '@aws-sdk/client-lambda';
 import {
   GetQueueAttributesCommand,
   SetQueueAttributesCommand,
 } from '@aws-sdk/client-sqs';
 import type {Aws} from '../floci/aws.ts';
-import {policyDocument, putQueue, putRole, queueUrl} from './kit.ts';
+import {
+  mappingsOf,
+  policyDocument,
+  putFunction,
+  putQueue,
+  putRole,
+  queueUrl,
+} from './kit.ts';
 import type {Lab} from './lab.ts';
 
 const FunctionName = 'resize-photo';
@@ -20,17 +22,6 @@ const QUEUE = 'uploads';
 const FAILED = 'uploads-failed';
 const TIMEOUT_S = 60;
 const CONNECTIONS = 10;
-/** A zip with an `index.js` that says every message went well. */
-const CODE =
-  'UEsDBAoAAAAAAOFpm12riFrKMwAAADMAAAAIAAAAaW5kZXguanNleHBvcnRzLmhhbmRsZXI9YXN5bmMoKT0+KHtiYXRjaEl0ZW1GYWlsdXJlczpbXX0pOwpQSwECHgMKAAAAAADhaZtdq4hayjMAAAAzAAAACAAAAAAAAAABAAAApIEAAAAAaW5kZXguanNQSwUGAAAAAAEAAQA2AAAAWQAAAAAA';
-
-async function mappings({lambda}: Aws) {
-  const {EventSourceMappings = []} = await lambda.send(
-    new ListEventSourceMappingsCommand({FunctionName}),
-  );
-  return EventSourceMappings;
-}
-
 async function queueAttributes(aws: Aws): Promise<Record<string, string>> {
   const {Attributes = {}} = await aws.sqs.send(
     new GetQueueAttributesCommand({
@@ -92,7 +83,7 @@ The queue holds what waits. That is why a limit does not lose photos. For a rela
     {
       name: 'Only what failed comes back',
       passes: async aws =>
-        (await mappings(aws)).some(
+        (await mappingsOf(aws, FunctionName)).some(
           ({EventSourceArn, FunctionResponseTypes = []}) =>
             EventSourceArn?.endsWith(`:${QUEUE}`) &&
             FunctionResponseTypes.includes('ReportBatchItemFailures'),
@@ -118,14 +109,6 @@ The queue holds what waits. That is why a limit does not lose photos. For a rela
   ],
   async setup(aws) {
     const {lambda, sqs, accountId} = aws;
-    try {
-      for (const {UUID} of await mappings(aws)) {
-        await lambda.send(new DeleteEventSourceMappingCommand({UUID}));
-      }
-      await lambda.send(new DeleteFunctionCommand({FunctionName}));
-    } catch (error) {
-      if (!(error instanceof ResourceNotFoundException)) throw error;
-    }
     await putQueue(aws, FAILED);
     const QueueUrl = await putQueue(aws, QUEUE);
     await sqs.send(
@@ -147,16 +130,7 @@ The queue holds what waits. That is why a limit does not lose photos. For a rela
         Resource: queueArn,
       }),
     });
-    await lambda.send(
-      new CreateFunctionCommand({
-        FunctionName,
-        Runtime: 'nodejs24.x',
-        Handler: 'index.handler',
-        Role: `arn:aws:iam::${accountId}:role/${FunctionName}`,
-        Timeout: TIMEOUT_S,
-        Code: {ZipFile: Buffer.from(CODE, 'base64')},
-      }),
-    );
+    await putFunction(aws, FunctionName, TIMEOUT_S);
     await lambda.send(
       new CreateEventSourceMappingCommand({
         FunctionName,

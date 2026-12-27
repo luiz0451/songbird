@@ -11,9 +11,8 @@ import {
   type NetworkAclEntry,
   type SecurityGroup,
 } from '@aws-sdk/client-ec2';
-import {BlockList} from 'node:net';
 import type {Aws} from '../floci/aws.ts';
-import {named, putSubnet, putVpc, removeVpc} from './kit.ts';
+import {cidrContains, named, putSubnet, putVpc, removeVpc} from './kit.ts';
 import type {Check, Lab} from './lab.ts';
 
 const VPC = 'shop-filters';
@@ -22,13 +21,6 @@ const WEB_SERVER = '10.0.1.10';
 const NEIGHBOR = '10.0.9.9';
 const POSTGRES = 5432;
 const TCP = '6';
-
-function contains(cidr: string, address: string): boolean {
-  const [network = '', prefix] = cidr.split('/');
-  const list = new BlockList();
-  list.addSubnet(network, Number(prefix));
-  return list.check(address);
-}
 
 /** The first rule that matches decides, by its number. */
 function aclAllows(
@@ -46,7 +38,7 @@ function aclAllows(
           (Protocol === TCP &&
             port >= (PortRange?.From ?? 0) &&
             port <= (PortRange?.To ?? 65535))) &&
-        contains(CidrBlock, address),
+        cidrContains(CidrBlock, address),
     );
   return match?.RuleAction === 'allow';
 }
@@ -116,7 +108,9 @@ async function databaseAccepts(
       (IpProtocol === 'tcp' && FromPort <= POSTGRES && ToPort >= POSTGRES),
   ).some(
     ({IpRanges = [], UserIdGroupPairs = []}) =>
-      IpRanges.some(({CidrIp}) => CidrIp && contains(CidrIp, from.address)) ||
+      IpRanges.some(
+        ({CidrIp}) => CidrIp && cidrContains(CidrIp, from.address),
+      ) ||
       UserIdGroupPairs.some(
         ({GroupId}) => from.groupId && GroupId === from.groupId,
       ),

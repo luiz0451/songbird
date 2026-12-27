@@ -1,36 +1,16 @@
 import {
   ChangeResourceRecordSetsCommand,
-  CreateHostedZoneCommand,
   DeleteHealthCheckCommand,
   ListHealthChecksCommand,
-  ListHostedZonesByNameCommand,
-  ListResourceRecordSetsCommand,
   type ResourceRecordSet,
 } from '@aws-sdk/client-route-53';
-import {randomUUID} from 'node:crypto';
-import type {Aws} from '../floci/aws.ts';
+import {addressRecords, putZone} from './kit.ts';
 import type {Lab} from './lab.ts';
 
 const ZONE = 'shop.example.';
 const NAME = `www.${ZONE}`;
 const MAIN = '203.0.113.10';
 const RESERVE = '198.51.100.20';
-
-async function zoneId({route53}: Aws): Promise<string | undefined> {
-  const {HostedZones = []} = await route53.send(
-    new ListHostedZonesByNameCommand({DNSName: ZONE}),
-  );
-  return HostedZones.find(({Name}) => Name === ZONE)?.Id;
-}
-
-async function siteRecords(aws: Aws): Promise<ResourceRecordSet[]> {
-  const {ResourceRecordSets = []} = await aws.route53.send(
-    new ListResourceRecordSetsCommand({HostedZoneId: await zoneId(aws)}),
-  );
-  return ResourceRecordSets.filter(
-    ({Name, Type}) => Name === NAME && Type === 'A',
-  );
-}
 
 function pointsTo({ResourceRecords = []}: ResourceRecordSet, address: string) {
   return ResourceRecords.some(({Value}) => Value === address);
@@ -102,7 +82,7 @@ When DNS caches are not acceptable, or the addresses must never change, the exam
             ({HealthCheckConfig}) => HealthCheckConfig?.IPAddress === MAIN,
           ).map(({Id}) => Id),
         );
-        return (await siteRecords(aws)).some(
+        return (await addressRecords(aws, ZONE, NAME)).some(
           record =>
             record.Failover === 'PRIMARY' &&
             pointsTo(record, MAIN) &&
@@ -113,14 +93,14 @@ When DNS caches are not acceptable, or the addresses must never change, the exam
     {
       name: 'Customers follow the change in about a minute',
       async passes(aws) {
-        const records = await siteRecords(aws);
+        const records = await addressRecords(aws, ZONE, NAME);
         return records.length > 0 && records.every(({TTL = 0}) => TTL <= 60);
       },
     },
     {
       name: 'The reserve site is the secondary',
       passes: async aws =>
-        (await siteRecords(aws)).some(
+        (await addressRecords(aws, ZONE, NAME)).some(
           record =>
             record.Failover === 'SECONDARY' && pointsTo(record, RESERVE),
         ),
@@ -128,17 +108,8 @@ When DNS caches are not acceptable, or the addresses must never change, the exam
   ],
   async setup(aws) {
     const {route53} = aws;
-    const HostedZoneId =
-      (await zoneId(aws)) ??
-      (
-        await route53.send(
-          new CreateHostedZoneCommand({
-            Name: ZONE,
-            CallerReference: randomUUID(),
-          }),
-        )
-      ).HostedZone?.Id;
-    const old = await siteRecords(aws);
+    const HostedZoneId = await putZone(aws, ZONE);
+    const old = await addressRecords(aws, ZONE, NAME);
     await route53.send(
       new ChangeResourceRecordSetsCommand({
         HostedZoneId,

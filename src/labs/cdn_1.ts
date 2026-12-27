@@ -1,8 +1,6 @@
 import {
   CreateDistributionCommand,
   CreateOriginAccessControlCommand,
-  ListDistributionsCommand,
-  type DistributionSummary,
 } from '@aws-sdk/client-cloudfront';
 import {
   DeletePublicAccessBlockCommand,
@@ -12,7 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import {randomUUID} from 'node:crypto';
 import type {Aws} from '../floci/aws.ts';
-import {policyAllows, policyDocument, putFile} from './kit.ts';
+import {distributionOf, policyAllows, policyDocument, putFile} from './kit.ts';
 import type {Check, Lab} from './lab.ts';
 
 const Bucket = 'site-photos';
@@ -23,17 +21,6 @@ const CACHING_OPTIMIZED = '658327ea-f89d-4fab-a63d-7e88639e58f6';
 /** Floci mixes the distributions of all accounts, so this one has a mark. */
 function commentOf({accountId}: Aws): string {
   return `photos of the shop ${accountId}`;
-}
-
-async function distributionOf(
-  aws: Aws,
-): Promise<DistributionSummary | undefined> {
-  const {DistributionList} = await aws.cloudfront.send(
-    new ListDistributionsCommand({}),
-  );
-  return DistributionList?.Items?.find(
-    ({Comment}) => Comment === commentOf(aws),
-  );
 }
 
 async function bucketPolicy({s3}: Aws): Promise<string> {
@@ -107,7 +94,7 @@ On the exam: content over HTTP, with cache, is **CloudFront**. TCP or UDP, or fi
       'The distribution of the shop reads the photos',
       true,
       SERVICE,
-      async aws => (await distributionOf(aws))?.ARN ?? '',
+      async aws => (await distributionOf(aws, commentOf(aws)))?.ARN ?? '',
     ),
     expectReader(
       'Refuses the distribution of someone else',
@@ -162,7 +149,7 @@ On the exam: content over HTTP, with cache, is **CloudFront**. TCP or UDP, or fi
         }),
       }),
     );
-    if (await distributionOf(aws)) return;
+    if (await distributionOf(aws, commentOf(aws))) return;
     const {OriginAccessControl} = await cloudfront.send(
       new CreateOriginAccessControlCommand({
         OriginAccessControlConfig: {

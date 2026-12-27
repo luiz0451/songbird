@@ -1,17 +1,12 @@
 import {
-  CreateStreamCommand,
-  DeleteStreamCommand,
   DescribeStreamSummaryCommand,
-  ResourceNotFoundException,
-  waitUntilStreamExists,
-  waitUntilStreamNotExists,
   type StreamDescriptionSummary,
 } from '@aws-sdk/client-kinesis';
 import type {Aws} from '../floci/aws.ts';
+import {putStream} from './kit.ts';
 import type {Lab} from './lab.ts';
 
 const StreamName = 'clicks';
-const WAIT = {minDelay: 1, maxDelay: 1, maxWaitTime: 30};
 
 async function describeClicks({
   kinesis,
@@ -78,14 +73,7 @@ The rest of the path, as the exam names it:
       },
     },
   ],
-  async setup({kinesis}) {
-    try {
-      await kinesis.send(new DeleteStreamCommand({StreamName}));
-      await waitUntilStreamNotExists({client: kinesis, ...WAIT}, {StreamName});
-    } catch (error) {
-      if (!(error instanceof ResourceNotFoundException)) throw error;
-    }
-    await kinesis.send(new CreateStreamCommand({StreamName, ShardCount: 2}));
-    await waitUntilStreamExists({client: kinesis, ...WAIT}, {StreamName});
+  async setup(aws) {
+    await putStream(aws, StreamName, 2);
   },
 };

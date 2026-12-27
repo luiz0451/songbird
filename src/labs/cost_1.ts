@@ -1,16 +1,11 @@
-import {
-  CreateBudgetCommand,
-  DeleteBudgetCommand,
-  DescribeBudgetCommand,
-  DescribeNotificationsForBudgetCommand,
-  NotFoundException,
-} from '@aws-sdk/client-budgets';
+import {DescribeBudgetCommand} from '@aws-sdk/client-budgets';
 import {
   CreateVolumeCommand,
   DeleteVolumeCommand,
   DescribeVolumesCommand,
 } from '@aws-sdk/client-ec2';
 import type {Aws} from '../floci/aws.ts';
+import {putBudget, warnsBefore} from './kit.ts';
 import type {Lab} from './lab.ts';
 
 const BudgetName = 'shop-monthly';
@@ -23,25 +18,6 @@ const VOLUMES = [
 async function volumesOf({ec2}: Aws) {
   const {Volumes = []} = await ec2.send(new DescribeVolumesCommand({}));
   return Volumes;
-}
-
-/**
- * Whether there is a warning for a forecast at or below the limit. It always
- * has a subscriber: without the last one, AWS deletes the notification.
- */
-async function warnsBefore({budgets, accountId}: Aws): Promise<boolean> {
-  const {Notifications = []} = await budgets.send(
-    new DescribeNotificationsForBudgetCommand({
-      AccountId: accountId,
-      BudgetName,
-    }),
-  );
-  return Notifications.some(
-    ({NotificationType, ComparisonOperator, Threshold = 0}) =>
-      NotificationType === 'FORECASTED' &&
-      ComparisonOperator === 'GREATER_THAN' &&
-      Threshold <= 100,
-  );
 }
 
 export const COST_1: Lab = {
@@ -81,7 +57,7 @@ The exam gives a verb and asks for the tool:
   checks: [
     {
       name: 'The team hears about the forecast',
-      passes: warnsBefore,
+      passes: aws => warnsBefore(aws, BudgetName),
     },
     {
       name: `The limit is still ${LIMIT} dollars`,
@@ -107,36 +83,8 @@ The exam gives a verb and asks for the tool:
     },
   ],
   async setup(aws) {
-    const {budgets, ec2, accountId: AccountId} = aws;
-    try {
-      await budgets.send(new DeleteBudgetCommand({AccountId, BudgetName}));
-    } catch (error) {
-      if (!(error instanceof NotFoundException)) throw error;
-    }
-    await budgets.send(
-      new CreateBudgetCommand({
-        AccountId,
-        Budget: {
-          BudgetName,
-          BudgetType: 'COST',
-          TimeUnit: 'MONTHLY',
-          BudgetLimit: {Amount: String(LIMIT), Unit: 'USD'},
-        },
-        NotificationsWithSubscribers: [
-          {
-            // The defect: when it is already spent.
-            Notification: {
-              NotificationType: 'ACTUAL',
-              ComparisonOperator: 'GREATER_THAN',
-              Threshold: 100,
-            },
-            Subscribers: [
-              {SubscriptionType: 'EMAIL', Address: 'team@shop.example'},
-            ],
-          },
-        ],
-      }),
-    );
+    const {ec2} = aws;
+    await putBudget(aws, BudgetName, LIMIT);
     for (const {VolumeId} of await volumesOf(aws)) {
       await ec2.send(new DeleteVolumeCommand({VolumeId}));
     }

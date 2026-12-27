@@ -1,16 +1,14 @@
 import {
-  CreateAliasCommand,
-  CreateKeyCommand,
   DisableKeyRotationCommand,
   GetKeyRotationStatusCommand,
-  ListAliasesCommand,
 } from '@aws-sdk/client-kms';
 import {PutObjectCommand} from '@aws-sdk/client-s3';
-import type {Aws} from '../floci/aws.ts';
 import {
   expectAccess,
+  keyOf,
   policyDocument,
   putFile,
+  putKey,
   putRole,
   readFile,
   type StoredFile,
@@ -21,22 +19,6 @@ const ROLE = 'invoice-reader';
 const Bucket = 'documents';
 const INVOICE: StoredFile = {Bucket, Key: 'invoices/1.pdf', Body: 'total 12\n'};
 const SALARY: StoredFile = {Bucket, Key: 'payroll/ana.pdf', Body: '9000\n'};
-
-async function keyOf({kms}: Aws, alias: string): Promise<string | undefined> {
-  const {Aliases = []} = await kms.send(new ListAliasesCommand({}));
-  return Aliases.find(({AliasName}) => AliasName === alias)?.TargetKeyId;
-}
-
-/** A key cannot be deleted at once, so the lab keeps the ones it made. */
-async function putKey(aws: Aws, AliasName: string): Promise<string> {
-  const known = await keyOf(aws, AliasName);
-  if (known) return known;
-  const {KeyMetadata} = await aws.kms.send(new CreateKeyCommand({}));
-  const TargetKeyId = KeyMetadata?.KeyId;
-  if (!TargetKeyId) throw new Error(`No key for ${AliasName}`);
-  await aws.kms.send(new CreateAliasCommand({AliasName, TargetKeyId}));
-  return TargetKeyId;
-}
 
 export const KMS_1: Lab = {
   id: 'kms-1',

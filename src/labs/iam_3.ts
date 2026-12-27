@@ -1,36 +1,9 @@
-import {
-  CreateOpenIDConnectProviderCommand,
-  EntityAlreadyExistsException,
-  GetRoleCommand,
-  UpdateAssumeRolePolicyCommand,
-} from '@aws-sdk/client-iam';
-import type {Aws} from '../floci/aws.ts';
-import {policyAllows, policyDocument, putRole} from './kit.ts';
+import {AUDIENCE, ISSUER, trustGitHub, trustsGitHub} from './github.ts';
+import {policyDocument, putRole} from './kit.ts';
 import type {Check, Lab} from './lab.ts';
 
 const ROLE = 'site-deploy';
-const ISSUER = 'token.actions.githubusercontent.com';
-const ACTION = 'sts:AssumeRoleWithWebIdentity';
-const AUDIENCE = 'sts.amazonaws.com';
 const MAIN = 'repo:shop/site:ref:refs/heads/main';
-
-function providerArn(accountId: string): string {
-  return `arn:aws:iam::${accountId}:oidc-provider/${ISSUER}`;
-}
-
-/** Whether the trust policy lets in a token that says this. */
-async function trusts(
-  aws: Aws,
-  subject: string,
-  audience: string,
-): Promise<boolean> {
-  const {Role} = await aws.iam.send(new GetRoleCommand({RoleName: ROLE}));
-  const trust = decodeURIComponent(Role?.AssumeRolePolicyDocument ?? '{}');
-  return policyAllows(aws, trust, providerArn(aws.accountId), ACTION, {
-    [`${ISSUER}:sub`]: subject,
-    [`${ISSUER}:aud`]: audience,
-  });
-}
 
 function expectTrust(
   name: string,
@@ -40,7 +13,8 @@ function expectTrust(
 ): Check {
   return {
     name,
-    passes: async aws => (await trusts(aws, subject, audience)) === expected,
+    passes: async aws =>
+      (await trustsGitHub(aws, ROLE, subject, audience)) === expected,
   };
 }
 
@@ -86,17 +60,6 @@ On the exam, a workload outside AWS that has an identity provider points to fede
     expectTrust('Refuses another audience', false, MAIN, 'other.example'),
   ],
   async setup(aws) {
-    const {iam, accountId} = aws;
-    try {
-      await iam.send(
-        new CreateOpenIDConnectProviderCommand({
-          Url: `https://${ISSUER}`,
-          ClientIDList: [AUDIENCE],
-        }),
-      );
-    } catch (error) {
-      if (!(error instanceof EntityAlreadyExistsException)) throw error;
-    }
     await putRole(aws, ROLE, {
       deploy: policyDocument({
         Effect: 'Allow',
@@ -104,17 +67,9 @@ On the exam, a workload outside AWS that has an identity provider points to fede
         Resource: 'arn:aws:s3:::site/*',
       }),
     });
-    await iam.send(
-      new UpdateAssumeRolePolicyCommand({
-        RoleName: ROLE,
-        PolicyDocument: policyDocument({
-          Effect: 'Allow',
-          Principal: {Federated: providerArn(accountId)},
-          Action: ACTION,
-          // The defect: nothing about the subject.
-          Condition: {StringEquals: {[`${ISSUER}:aud`]: AUDIENCE}},
-        }),
-      }),
-    );
+    await trustGitHub(aws, ROLE, {
+      // The defect: nothing about the subject.
+      StringEquals: {[`${ISSUER}:aud`]: AUDIENCE},
+    });
   },
 };

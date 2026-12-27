@@ -1,54 +1,8 @@
-import {
-  CreateAutoScalingGroupCommand,
-  DeleteAutoScalingGroupCommand,
-  DescribeAutoScalingGroupsCommand,
-  DescribePoliciesCommand,
-  waitUntilGroupNotExists,
-  type AutoScalingGroup,
-} from '@aws-sdk/client-auto-scaling';
-import {
-  CreateLaunchTemplateCommand,
-  DescribeLaunchTemplatesCommand,
-  DescribeSubnetsCommand,
-} from '@aws-sdk/client-ec2';
-import type {Aws} from '../floci/aws.ts';
+import {DescribePoliciesCommand} from '@aws-sdk/client-auto-scaling';
+import {putGroup, readGroup, removeGroup} from './kit.ts';
 import type {Lab} from './lab.ts';
 
 const GROUP = 'web';
-const LaunchTemplateName = 'web';
-
-async function readGroup({scaling}: Aws): Promise<AutoScalingGroup> {
-  const {AutoScalingGroups = []} = await scaling.send(
-    new DescribeAutoScalingGroupsCommand({AutoScalingGroupNames: [GROUP]}),
-  );
-  return (
-    AutoScalingGroups[0] ?? {
-      AutoScalingGroupName: undefined,
-      MinSize: 0,
-      MaxSize: 0,
-      DesiredCapacity: 0,
-      DefaultCooldown: 0,
-      AvailabilityZones: [],
-      HealthCheckType: undefined,
-      CreatedTime: undefined,
-    }
-  );
-}
-
-async function removeGroup(aws: Aws): Promise<void> {
-  const {scaling} = aws;
-  if (!(await readGroup(aws)).AutoScalingGroupName) return;
-  await scaling.send(
-    new DeleteAutoScalingGroupCommand({
-      AutoScalingGroupName: GROUP,
-      ForceDelete: true,
-    }),
-  );
-  await waitUntilGroupNotExists(
-    {client: scaling, minDelay: 1, maxDelay: 1, maxWaitTime: 60},
-    {AutoScalingGroupNames: [GROUP]},
-  );
-}
 
 export const SCALING_1: Lab = {
   id: 'scaling-1',
@@ -83,7 +37,7 @@ The base that is always on is what a **Savings Plan** or Reserved Instances make
     {
       name: 'It uses two zones and goes up to 6 instances',
       async passes(aws) {
-        const {AvailabilityZones = [], MaxSize} = await readGroup(aws);
+        const {AvailabilityZones = [], MaxSize} = await readGroup(aws, GROUP);
         return new Set(AvailabilityZones).size >= 2 && MaxSize === 6;
       },
     },
@@ -104,7 +58,7 @@ The base that is always on is what a **Savings Plan** or Reserved Instances make
     {
       name: 'Two are On-Demand and the others are Spot',
       async passes(aws) {
-        const {MixedInstancesPolicy: mix} = await readGroup(aws);
+        const {MixedInstancesPolicy: mix} = await readGroup(aws, GROUP);
         const {OnDemandBaseCapacity, OnDemandPercentageAboveBaseCapacity} =
           mix?.InstancesDistribution ?? {};
         return (
@@ -116,7 +70,7 @@ The base that is always on is what a **Savings Plan** or Reserved Instances make
     {
       name: 'It can choose between instance types',
       async passes(aws) {
-        const {MixedInstancesPolicy: mix} = await readGroup(aws);
+        const {MixedInstancesPolicy: mix} = await readGroup(aws, GROUP);
         const overrides = mix?.LaunchTemplate?.Overrides ?? [];
         const types = new Set(overrides.map(({InstanceType}) => InstanceType));
         types.delete(undefined);
@@ -125,37 +79,9 @@ The base that is always on is what a **Savings Plan** or Reserved Instances make
     },
   ],
   async setup(aws) {
-    const {ec2, scaling} = aws;
-    await removeGroup(aws);
-    const {LaunchTemplates = []} = await ec2.send(
-      new DescribeLaunchTemplatesCommand({}),
-    );
-    if (
-      !LaunchTemplates.some(
-        template => template.LaunchTemplateName === LaunchTemplateName,
-      )
-    ) {
-      await ec2.send(
-        new CreateLaunchTemplateCommand({
-          LaunchTemplateName,
-          LaunchTemplateData: {
-            ImageId: 'ami-12345678',
-            InstanceType: 't3.micro',
-          },
-        }),
-      );
-    }
-    const {Subnets = []} = await ec2.send(new DescribeSubnetsCommand({}));
-    await scaling.send(
-      new CreateAutoScalingGroupCommand({
-        AutoScalingGroupName: GROUP,
-        LaunchTemplate: {LaunchTemplateName, Version: '$Latest'},
-        MinSize: 0,
-        MaxSize: 2,
-        DesiredCapacity: 0,
-        VPCZoneIdentifier: Subnets[0]?.SubnetId,
-      }),
-    );
+    await putGroup(aws, GROUP);
   },
-  teardown: removeGroup,
+  async teardown(aws) {
+    await removeGroup(aws, GROUP);
+  },
 };
