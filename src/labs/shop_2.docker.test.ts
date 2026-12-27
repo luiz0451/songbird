@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {after, test} from 'node:test';
+import {afterEach, test} from 'node:test';
 import {
   CreateVpcEndpointCommand,
   DeleteNatGatewayCommand,
@@ -20,7 +20,11 @@ const REPAIRED = createAws('100000000022');
 const OTHER_WAY = createAws('100000000023');
 const BY_TEMPLATE = createAws('100000000024');
 
-after(() =>
+/**
+ * Each test stops its own instance. Floci ends one only after it has started,
+ * and many that start together take longer than the lab waits.
+ */
+afterEach(() =>
   Promise.all(
     [BROKEN, REPAIRED, OTHER_WAY, BY_TEMPLATE].map(async aws =>
       SHOP_2.teardown?.(aws),

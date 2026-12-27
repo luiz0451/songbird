@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {after, test} from 'node:test';
+import {afterEach, test} from 'node:test';
 import {PutRolePolicyCommand} from '@aws-sdk/client-iam';
 import {SetQueueAttributesCommand} from '@aws-sdk/client-sqs';
 import {createAws, type Aws} from '../floci/aws.ts';
@@ -12,7 +12,8 @@ const BROKEN = createAws('100000000011');
 const REPAIRED = createAws('100000000012');
 const BY_TEMPLATE = createAws('100000000013');
 
-after(() =>
+/** Floci ends an instance only after it has started, so few may run at once. */
+afterEach(() =>
   Promise.all(
     [BROKEN, REPAIRED, BY_TEMPLATE].map(async aws => SHOP_1.teardown?.(aws)),
   ),
