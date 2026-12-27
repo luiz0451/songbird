@@ -14,14 +14,54 @@ export function labAccountId(index: number): string {
   return String(index + 1).padStart(12, '0');
 }
 
-export interface Aws {
-  accountId: string;
-  iam: IAMClient;
+/** Clients with the permissions of a role, not of the administrator. */
+export interface RoleSession {
   s3: S3Client;
   sqs: SQSClient;
+  /** From one role to the next, in this account or in another one. */
+  assume(roleArn: string, externalId?: string): Promise<RoleSession>;
+}
+
+export interface Aws extends RoleSession {
+  accountId: string;
+  iam: IAMClient;
   ec2: EC2Client;
-  /** Clients with the permissions of the role, not of the administrator. */
-  as(roleName: string): Promise<Pick<Aws, 's3' | 'sqs'>>;
+  /** Assumes a role of this account. */
+  as(roleName: string): Promise<RoleSession>;
+}
+
+type Credentials = Readonly<
+  Record<'accessKeyId' | 'secretAccessKey', string> & {sessionToken?: string}
+>;
+
+function configOf(credentials: Credentials) {
+  return {endpoint: FLOCI_URL, region: REGION, credentials};
+}
+
+function sessionOf(credentials: Credentials): RoleSession {
+  const config = configOf(credentials);
+  const sts = new STSClient(config);
+  return {
+    s3: new S3Client({...config, forcePathStyle: true}),
+    sqs: new SQSClient(config),
+    async assume(RoleArn, ExternalId) {
+      const {Credentials: given} = await sts.send(
+        new AssumeRoleCommand({
+          RoleArn,
+          ExternalId,
+          RoleSessionName: 'songbird',
+        }),
+      );
+      if (!given?.AccessKeyId || !given.SecretAccessKey) {
+        throw new Error(`No credentials for the role ${RoleArn}`);
+      }
+      return sessionOf({
+        accessKeyId: given.AccessKeyId,
+        secretAccessKey: given.SecretAccessKey,
+        ...(given.SessionToken && {sessionToken: given.SessionToken}),
+      });
+    },
+  };
 }
 
 /**
@@ -29,43 +69,17 @@ export interface Aws {
  * so the SDK never falls back to the real account of this machine.
  */
 export function createAws(accountId: string): Aws {
-  const config = {
-    endpoint: FLOCI_URL,
-    region: REGION,
-    // Floci reads a 12-digit access key as the account id.
-    credentials: {accessKeyId: accountId, secretAccessKey: SECRET},
-  };
-  const sts = new STSClient(config);
-
+  // Floci reads a 12-digit access key as the account id.
+  const credentials = {accessKeyId: accountId, secretAccessKey: SECRET};
+  const config = configOf(credentials);
+  const administrator = sessionOf(credentials);
   return {
+    ...administrator,
     accountId,
     iam: new IAMClient(config),
-    s3: new S3Client({...config, forcePathStyle: true}),
-    sqs: new SQSClient(config),
     ec2: new EC2Client(config),
-    async as(roleName) {
-      const {Credentials: session} = await sts.send(
-        new AssumeRoleCommand({
-          RoleArn: `arn:aws:iam::${accountId}:role/${roleName}`,
-          RoleSessionName: 'songbird',
-        }),
-      );
-      if (!session?.AccessKeyId || !session.SecretAccessKey) {
-        throw new Error(`No credentials for the role ${roleName}`);
-      }
-      const roleConfig = {
-        ...config,
-        credentials: {
-          accessKeyId: session.AccessKeyId,
-          secretAccessKey: session.SecretAccessKey,
-          ...(session.SessionToken && {sessionToken: session.SessionToken}),
-        },
-      };
-      return {
-        s3: new S3Client({...roleConfig, forcePathStyle: true}),
-        sqs: new SQSClient(roleConfig),
-      };
-    },
+    as: roleName =>
+      administrator.assume(`arn:aws:iam::${accountId}:role/${roleName}`),
   };
 }
 
