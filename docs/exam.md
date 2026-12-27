@@ -73,12 +73,12 @@ tables above.
 | --- | ------------------------------------------------ | ------------------ | ---- |
 | 1   | VPC endpoint or NAT gateway                      | 1.2, 3.4, 4.4      | yes  |
 | 2   | Access from another account                      | 1.1                | yes  |
-| 3   | AWS Organizations and SCPs                       | 1.1                |      |
-| 4   | Federation, root user and MFA                    | 1.1, 1.2           |      |
-| 5   | S3 storage classes, lifecycle and performance    | 3.1, 4.1           |      |
-| 6   | EBS, EFS, FSx and hybrid storage                 | 3.1, 4.1           |      |
-| 7   | RDS Multi-AZ, read replicas and Aurora           | 2.1, 2.2, 3.3, 4.3 |      |
-| 8   | DynamoDB and caches                              | 3.3, 4.3           |      |
+| 3   | AWS Organizations and SCPs                       | 1.1                | yes  |
+| 4   | Federation, root user and MFA                    | 1.1, 1.2           | yes  |
+| 5   | S3 storage classes, lifecycle and performance    | 3.1, 4.1           | yes  |
+| 6   | EBS, EFS, FSx and hybrid storage                 | 3.1, 4.1           | yes  |
+| 7   | RDS Multi-AZ, read replicas and Aurora           | 2.1, 2.2, 3.3, 4.3 | yes  |
+| 8   | DynamoDB and caches                              | 3.3, 4.3           | yes  |
 | 9   | Disaster recovery and backup                     | 1.3, 2.2           |      |
 | 10  | Queue, topic, event bus or workflow              | 2.1                |      |
 | 11  | Lambda and containers                            | 2.1, 3.2, 4.2      |      |

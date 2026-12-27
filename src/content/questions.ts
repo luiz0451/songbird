@@ -325,4 +325,974 @@ export const QUESTIONS: readonly Question[] = [
       quote: 'Instead, use an IAM role and its temporary security credentials.',
     },
   },
+  {
+    id: 'scp-limits-administrators',
+    domain: 'secure',
+    text: 'A company uses AWS Organizations with all features on. The security team must make sure that nobody in the production accounts can turn off AWS CloudTrail, including the administrators and the root user of each account.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Attach a service control policy that denies the CloudTrail actions to the OU of the production accounts',
+        isCorrect: true,
+        why: 'An SCP is a limit that no user or role of the member accounts can go over, and it also covers accounts added to the OU later.',
+      },
+      {
+        text: 'Attach a permissions boundary that denies the CloudTrail actions to each IAM user',
+        isCorrect: false,
+        why: 'A boundary has to be set on each user and role, and it does not limit the root user.',
+      },
+      {
+        text: 'Attach an IAM policy that denies the CloudTrail actions to the group of the administrators',
+        isCorrect: false,
+        why: 'An administrator can remove the policy, and it does not limit the root user.',
+      },
+      {
+        text: 'Create an AWS Config rule that detects when CloudTrail is off',
+        isCorrect: false,
+        why: 'It tells you after it happened. The requirement is to prevent it.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html',
+      quote:
+        'SCPs offer central control over the maximum available permissions for the IAM users and IAM roles in your organization.',
+    },
+  },
+  {
+    id: 'scp-allow-gives-nothing',
+    domain: 'secure',
+    text: 'An SCP attached to a member account allows all actions of Amazon EC2 and Amazon S3. A new IAM user in that account has no policies. The user tries to list the buckets and gets **AccessDenied**.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'Attach an identity-based policy that allows the action to the user',
+        isCorrect: true,
+        why: 'The SCP only says the maximum. Someone in the account still has to give the permission.',
+      },
+      {
+        text: 'Add the user to the SCP as a principal',
+        isCorrect: false,
+        why: 'An SCP has no principal. It applies to every user and role of the accounts that it is attached to.',
+      },
+      {
+        text: 'Attach the same SCP to the root of the organization',
+        isCorrect: false,
+        why: 'The ceiling would be the same, and the user would still have no permission.',
+      },
+      {
+        text: 'Move the account to the management account of the organization',
+        isCorrect: false,
+        why: 'An account is not inside another one, and the missing permission would still be missing.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html',
+      quote:
+        'SCPs do not grant permissions to the IAM users and IAM roles in your organization.',
+    },
+  },
+  {
+    id: 'deny-regions-all-accounts',
+    domain: 'secure',
+    text: 'By law, a company with 30 AWS accounts can only create resources in two European Regions. Global services must keep working. The rule must also hold for accounts that are created later.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Attach an SCP to the root that denies requests to other Regions, with an exception for global services',
+        isCorrect: true,
+        why: 'The condition key aws:RequestedRegion says where the request goes, and a policy on the root reaches every account, now and later.',
+      },
+      {
+        text: 'Create an IAM policy in each account that allows only the two Regions',
+        isCorrect: false,
+        why: 'This has to be repeated in every new account, and its administrators can change it.',
+      },
+      {
+        text: 'Turn off the other Regions in the management account',
+        isCorrect: false,
+        why: 'What is done in one account does not change the others.',
+      },
+      {
+        text: 'Use security groups that deny traffic to the other Regions',
+        isCorrect: false,
+        why: 'Security groups filter the traffic of network interfaces. They do not limit calls to the AWS APIs.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/controltower/latest/controlreference/primary-region-deny-policy.html',
+      quote:
+        'This control disallows access to unlisted operations in global and regional services outside of the specified Regions.',
+    },
+  },
+  {
+    id: 'new-accounts-with-rules',
+    domain: 'secure',
+    text: 'A growing company will create about ten AWS accounts each month. Each one must start with central logging, single sign-on and a standard set of preventive and detective rules. The team is small and has no experience with multi-account environments.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Set up a landing zone with AWS Control Tower, and create the accounts with Account Factory',
+        isCorrect: true,
+        why: 'It prepares the logging, the sign-in and the controls, and applies them to every new account.',
+      },
+      {
+        text: 'Create the accounts with AWS Organizations, and write AWS CloudFormation templates for the rest',
+        isCorrect: false,
+        why: 'It can reach the same result, but the team would write and maintain all of it.',
+      },
+      {
+        text: 'Create one account, and separate the teams with IAM policies and tags',
+        isCorrect: false,
+        why: 'It avoids the work, and also the separation between accounts that the company wants.',
+      },
+      {
+        text: 'Create the accounts by hand from a checklist, and audit them with AWS Config',
+        isCorrect: false,
+        why: 'This takes work in every account, and rules that depend on people are forgotten.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html',
+      quote:
+        'AWS Control Tower offers a straightforward way to set up and govern an AWS multi-account environment, following prescriptive best practices.',
+    },
+  },
+  {
+    id: 'share-subnets-between-accounts',
+    domain: 'performing',
+    text: 'A network team manages one VPC in its own account. Application teams, each with an account in the same organization, must launch instances in that VPC. The network team must keep the control of the subnets and route tables.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Share the subnets with the other accounts through AWS Resource Access Manager',
+        isCorrect: true,
+        why: 'The teams launch their resources in the shared subnets, and only the owner can change the network.',
+      },
+      {
+        text: 'Create a VPC in each account and peer all of them',
+        isCorrect: false,
+        why: 'This makes many networks to manage, instead of one VPC for all.',
+      },
+      {
+        text: 'Give each team an IAM user in the network account',
+        isCorrect: false,
+        why: 'The instances would belong to the network account, and not to the account of each team.',
+      },
+      {
+        text: 'Attach an SCP that allows Amazon EC2 in the network account',
+        isCorrect: false,
+        why: 'An SCP gives no permission and shares no resource.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html',
+      quote:
+        'After a subnet is shared, the participants can view, create, modify, and delete their application resources in the subnets shared with them.',
+    },
+  },
+  {
+    id: 'github-actions-no-keys',
+    domain: 'secure',
+    text: 'A company deploys its application to AWS from a pipeline in GitHub Actions. The pipeline uses the access keys of an IAM user, which are stored as a secret in GitHub. The security team wants to remove long-term credentials.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Create an IAM OIDC identity provider for GitHub, and a role whose trust policy accepts only the repository of the company',
+        isCorrect: true,
+        why: 'Each run changes a signed token for temporary credentials, and the condition on the repository keeps others out.',
+      },
+      {
+        text: 'Create an IAM OIDC identity provider for GitHub, and a role that trusts the provider with no conditions',
+        isCorrect: false,
+        why: 'It removes the keys, but any repository on GitHub could assume the role.',
+      },
+      {
+        text: 'Rotate the access keys every day with an AWS Lambda function',
+        isCorrect: false,
+        why: 'They would still be long-term credentials that are stored outside AWS.',
+      },
+      {
+        text: 'Store the access keys in AWS Secrets Manager and read them from the pipeline',
+        isCorrect: false,
+        why: 'The pipeline would need a credential to read the secret, so the problem only moves.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html',
+      quote:
+        "Using an IdP helps you keep your AWS account secure because you don't have to embed and distribute long-term security credentials with your application.",
+    },
+  },
+  {
+    id: 'mobile-users-to-s3',
+    domain: 'secure',
+    text: 'A mobile application lets customers sign in with a social account. After that, each customer uploads photos directly from the phone to a private folder in Amazon S3.\n\nWhich solution gives the application access to AWS in the **MOST** secure way?',
+    options: [
+      {
+        text: 'Use an Amazon Cognito identity pool to give temporary credentials with a role limited to the folder of each customer',
+        isCorrect: true,
+        why: 'The pool accepts the social sign-in and gives credentials that expire, limited by the policy of the role.',
+      },
+      {
+        text: 'Put the access keys of an IAM user in the application, with access limited to the bucket',
+        isCorrect: false,
+        why: 'Anyone can take the keys out of the application, and they are the same for every customer.',
+      },
+      {
+        text: 'Create an IAM user for each customer after the sign-in',
+        isCorrect: false,
+        why: 'IAM users are not for customers, and an account has a limit of them.',
+      },
+      {
+        text: 'Make the bucket public, and give each folder a name that is hard to guess',
+        isCorrect: false,
+        why: 'Whoever learns the name could read and write the photos.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html',
+      quote:
+        'An Amazon Cognito identity pool is a directory of federated identities that you can exchange for AWS credentials.',
+    },
+  },
+  {
+    id: 'on-premises-server-certificate',
+    domain: 'secure',
+    text: 'A company runs a batch job on servers in its data center. The job writes to Amazon S3 with access keys that are saved in a file. The company has its own certificate authority, and each server already has an X.509 certificate. The access keys must go away.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use IAM Roles Anywhere, with the certificate authority of the company as the trust anchor',
+        isCorrect: true,
+        why: 'The servers prove who they are with the certificate and receive temporary credentials of a role.',
+      },
+      {
+        text: 'Attach an instance profile to the servers',
+        isCorrect: false,
+        why: 'An instance profile is for Amazon EC2 instances. A server in a data center has none.',
+      },
+      {
+        text: 'Create an Amazon Cognito user pool and a user for each server',
+        isCorrect: false,
+        why: 'A user pool is the sign-in for the customers of an application.',
+      },
+      {
+        text: 'Encrypt the file of access keys with AWS KMS',
+        isCorrect: false,
+        why: 'The servers would need a credential to call AWS KMS, and the long-term keys would remain.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html',
+      quote:
+        'You can use AWS Identity and Access Management Roles Anywhere to obtain temporary security credentials in IAM for workloads such as servers, containers, and applications that run outside of AWS.',
+    },
+  },
+  {
+    id: 'root-user-protection',
+    domain: 'secure',
+    text: 'A startup creates its first AWS account. So far, everyone uses the root user, and its access keys are in a script.\n\nWhich combination of steps should a solutions architect take first? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Turn on multi-factor authentication for the root user, and keep it only for the tasks that need it',
+        isCorrect: true,
+        why: 'The root user cannot be limited by IAM policies, so its sign-in has to be protected and rare.',
+      },
+      {
+        text: 'Delete the access keys of the root user, and give people and scripts roles with the permissions they need',
+        isCorrect: true,
+        why: 'Keys of the root user give full access to whoever finds them. Roles give temporary and limited access.',
+      },
+      {
+        text: 'Attach a policy to the root user that denies the deletion of resources',
+        isCorrect: false,
+        why: 'An IAM policy cannot be attached to the root user.',
+      },
+      {
+        text: 'Rotate the access keys of the root user every 90 days',
+        isCorrect: false,
+        why: 'The keys would still give full access. The advice is to have none.',
+      },
+      {
+        text: 'Share the password of the root user in AWS Secrets Manager with the administrators',
+        isCorrect: false,
+        why: 'The administrators should have their own access, and not share the root user.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html',
+      quote:
+        'We strongly recommend that you do not create access keys for your root user because the root user has full access to all AWS services and resources in the account, including billing information.',
+    },
+  },
+  {
+    id: 'directory-saml-access',
+    domain: 'secure',
+    text: 'A company has one AWS account. Its 2,000 employees are in a corporate directory with an identity provider that supports SAML 2.0. Some of them need the AWS Management Console with the password that they already have.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Create an IAM SAML identity provider, and roles that the employees assume after they sign in to the directory',
+        isCorrect: true,
+        why: 'The directory proves who the person is, and AWS gives a temporary session of a role.',
+      },
+      {
+        text: 'Create an IAM user for each employee with the same password as in the directory',
+        isCorrect: false,
+        why: 'The two passwords would become different, and someone who leaves would keep the access to AWS.',
+      },
+      {
+        text: 'Create an Amazon Cognito user pool, and import the employees',
+        isCorrect: false,
+        why: 'It would be a second directory, and a user pool does not give access to the console.',
+      },
+      {
+        text: 'Create an IAM group with the name of each group of the directory',
+        isCorrect: false,
+        why: 'A group only holds IAM users, and does not connect to a directory.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html',
+      quote:
+        'This feature enables federated single sign-on (SSO), so users can log into the AWS Management Console or call AWS API operations without you having to create an IAM user for everyone in your organization.',
+    },
+  },
+  {
+    id: 's3-unknown-access-pattern',
+    domain: 'cost',
+    text: 'A company stores millions of large media files in Amazon S3. Some of them are read every day and others are not opened for months, and this changes with no pattern. Every file must open immediately.\n\nWhich storage class reduces the cost with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'S3 Intelligent-Tiering is the ideal storage class when you want to optimize storage costs for data that has unknown or changing access patterns.',
+        isCorrect: true,
+        why: 'It moves each object between access tiers by its use, with no retrieval fees and no rules to write.',
+      },
+      {
+        text: 'S3 Standard-IA',
+        isCorrect: false,
+        why: 'The files that are read every day would pay a retrieval fee each time.',
+      },
+      {
+        text: 'S3 Glacier Flexible Retrieval',
+        isCorrect: false,
+        why: 'The files would take minutes or hours to open.',
+      },
+      {
+        text: 'S3 Standard, with a lifecycle rule that moves files to S3 Standard-IA after 30 days',
+        isCorrect: false,
+        why: 'A lifecycle rule looks at the age and not at the use, so popular old files would pay retrieval fees.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html',
+      quote:
+        'S3 Intelligent-Tiering is the ideal storage class when you want to optimize storage costs for data that has unknown or changing access patterns.',
+    },
+  },
+  {
+    id: 's3-expire-old-versions',
+    domain: 'cost',
+    text: 'A bucket has versioning on. An application overwrites the same objects every hour. A lifecycle rule expires the current versions after 30 days, and the cost of the bucket keeps growing. The company only needs the versions of the last 7 days.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'Add a rule that permanently deletes noncurrent versions 7 days after they become noncurrent',
+        isCorrect: true,
+        why: 'Each overwrite leaves an old version that is charged. This action removes them.',
+      },
+      {
+        text: 'Suspend versioning on the bucket',
+        isCorrect: false,
+        why: 'It stops new versions, but the old ones stay and are still charged. The protection of the last 7 days would also be lost.',
+      },
+      {
+        text: 'Change the rule to expire the current versions after 7 days',
+        isCorrect: false,
+        why: 'With versioning on, this only adds a delete marker. The old versions remain.',
+      },
+      {
+        text: 'Move the bucket to S3 One Zone-IA',
+        isCorrect: false,
+        why: 'It lowers the price per GB, and every old version would still be kept.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html',
+      quote:
+        'Use this action to direct Amazon S3 to permanently delete noncurrent versions of objects.',
+    },
+  },
+  {
+    id: 's3-archive-in-minutes',
+    domain: 'cost',
+    text: 'A company must keep the recordings of its calls for 7 years. They are almost never needed. When a judge asks for one, the company must have it within 15 minutes.\n\nWhich solution meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'S3 Glacier Flexible Retrieval, with expedited retrievals and provisioned capacity',
+        isCorrect: true,
+        why: 'Expedited retrievals usually finish in 1 to 5 minutes, and provisioned capacity makes sure that they are accepted.',
+      },
+      {
+        text: 'S3 Glacier Deep Archive, with standard retrievals',
+        isCorrect: false,
+        why: 'It costs less to keep, but a standard retrieval takes up to 12 hours.',
+      },
+      {
+        text: 'S3 Standard-IA',
+        isCorrect: false,
+        why: 'It opens at once, but costs more to keep for 7 years than an archive class.',
+      },
+      {
+        text: 'S3 Glacier Flexible Retrieval, with bulk retrievals',
+        isCorrect: false,
+        why: 'Bulk retrievals are the cheapest, and take hours.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html',
+      quote:
+        'Provisioned Capacity helps ensure that Expedited retrieval capacity is available when you need it.',
+    },
+  },
+  {
+    id: 's3-upload-large-files',
+    domain: 'performing',
+    text: 'Offices on several continents upload files of 10 GB to one Amazon S3 bucket in the us-east-1 Region. The uploads are slow, and a failure starts the file again.\n\nWhich combination of actions solves the problems? (Select **TWO**.)',
+    options: [
+      {
+        text: 'Turn on S3 Transfer Acceleration for the bucket',
+        isCorrect: true,
+        why: 'The files enter the AWS network at an edge location near each office.',
+      },
+      {
+        text: 'Use multipart upload',
+        isCorrect: true,
+        why: 'The parts go in parallel, and only a part that fails is sent again.',
+      },
+      {
+        text: 'Move the bucket to S3 One Zone-IA',
+        isCorrect: false,
+        why: 'The class changes the price and the number of zones, and not the speed of an upload.',
+      },
+      {
+        text: 'Create a read replica of the bucket in each Region',
+        isCorrect: false,
+        why: 'Amazon S3 has no read replicas. Replication copies objects after they are uploaded.',
+      },
+      {
+        text: 'Turn on versioning for the bucket',
+        isCorrect: false,
+        why: 'Versioning keeps old versions. It does not change how an upload works.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html',
+      quote:
+        'Amazon S3 Transfer Acceleration is a bucket-level feature that enables fast, easy, and secure transfers of files over long distances between your client and an S3 general purpose bucket.',
+    },
+  },
+  {
+    id: 's3-high-request-rate',
+    domain: 'performing',
+    text: 'An analytics application reads small objects from one prefix of an Amazon S3 bucket. It needs about 40,000 GET requests per second, and part of the requests is throttled.\n\nWhich change solves the problem?',
+    options: [
+      {
+        text: 'Spread the objects over several prefixes, and read them in parallel',
+        isCorrect: true,
+        why: 'The request rate is for each prefix, so several prefixes together give the application what it needs.',
+      },
+      {
+        text: 'Move the objects to S3 Intelligent-Tiering',
+        isCorrect: false,
+        why: 'The class changes the cost. The request rate for each prefix stays the same.',
+      },
+      {
+        text: 'Turn on S3 Transfer Acceleration',
+        isCorrect: false,
+        why: 'It helps with long distances, and not with the number of requests to a prefix.',
+      },
+      {
+        text: 'Turn on Requester Pays',
+        isCorrect: false,
+        why: 'It changes who pays for the requests, and not how many are accepted.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html',
+      quote:
+        'Amazon S3 supports at least 3,500 PUT/COPY/POST/DELETE or 11,000 GET/HEAD requests per second per partitioned prefix and automatically scales to higher request rates as your traffic grows.',
+    },
+  },
+  {
+    id: 'shared-files-linux-servers',
+    domain: 'resilient',
+    text: 'An application on Linux runs in an Auto Scaling group across three Availability Zones. All the instances must read and write the same files, through a file system. The amount of data changes a lot.\n\nWhich storage solution meets the requirements?',
+    options: [
+      {
+        text: 'An Amazon EFS file system, with a mount target in each Availability Zone',
+        isCorrect: true,
+        why: 'Instances in all the zones mount the same file system over NFS, and it grows and shrinks by itself.',
+      },
+      {
+        text: 'An Amazon EBS io2 volume with Multi-Attach',
+        isCorrect: false,
+        why: 'The instances must be in the zone of the volume, and a common file system would be corrupted by many writers.',
+      },
+      {
+        text: 'An Amazon EBS gp3 volume on each instance, with a script that copies the files',
+        isCorrect: false,
+        why: 'The copies would be different between two runs, and each volume has a fixed size.',
+      },
+      {
+        text: 'The instance store of each instance',
+        isCorrect: false,
+        why: 'It belongs to one instance, and the data is lost when the instance stops.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html',
+      quote:
+        'Amazon Elastic File System (Amazon EFS) provides serverless, fully elastic file storage',
+    },
+  },
+  {
+    id: 'iops-lowest-cost',
+    domain: 'cost',
+    text: 'A database on an Amazon EC2 instance uses a gp2 volume of 3 TiB. The company made it this large only to reach 9,000 IOPS, and the data takes 400 GiB.\n\nWhich change keeps the performance at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'Use a gp3 volume of 400 GiB with 9,000 provisioned IOPS',
+        isCorrect: true,
+        why: 'With gp3 the IOPS do not depend on the size, so the company pays for the space that it uses.',
+      },
+      {
+        text: 'Use an io2 volume of 400 GiB with 9,000 provisioned IOPS',
+        isCorrect: false,
+        why: 'It reaches the number, at a higher price per GB and per IOPS than gp3.',
+      },
+      {
+        text: 'Use a gp2 volume of 400 GiB',
+        isCorrect: false,
+        why: 'Its baseline would be 1,200 IOPS, because gp2 gives 3 IOPS per GiB.',
+      },
+      {
+        text: 'Use an st1 volume of 400 GiB',
+        isCorrect: false,
+        why: 'It is a hard disk for large sequential reads, with a few hundred IOPS.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html',
+      quote:
+        'You can scale volume performance independently of volume size, so you can provision the performance you need without adding storage capacity.',
+    },
+  },
+  {
+    id: 'windows-file-share',
+    domain: 'resilient',
+    text: 'A company moves a Windows application to AWS. Its servers use a shared folder over SMB, with permissions from Microsoft Active Directory. The storage must survive the loss of an Availability Zone, and the application cannot change.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Amazon FSx for Windows File Server, in a Multi-AZ deployment',
+        isCorrect: true,
+        why: 'It is a native Windows file system over SMB, joins Active Directory, and keeps a standby in another zone.',
+      },
+      {
+        text: 'Amazon EFS, with a mount target in each Availability Zone',
+        isCorrect: false,
+        why: 'EFS works over NFS, for Linux. It has no SMB and no Windows permissions.',
+      },
+      {
+        text: 'Amazon S3, with an interface endpoint',
+        isCorrect: false,
+        why: 'The application expects a shared folder, and S3 is an API for objects.',
+      },
+      {
+        text: 'Amazon FSx for Lustre',
+        isCorrect: false,
+        why: 'It is for Linux and high performance computing, and does not offer SMB.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html',
+      quote:
+        'Amazon FSx for Windows File Server provides fully managed Microsoft Windows file servers, backed by a fully native Windows file system.',
+    },
+  },
+  {
+    id: 'hpc-scratch-storage',
+    domain: 'performing',
+    text: 'A research team runs a simulation for a few hours each week on hundreds of Linux instances. The input is in Amazon S3. All the instances read it at the same time, with hundreds of GB per second and latency below a millisecond. The results go back to Amazon S3.\n\nWhich storage solution meets the requirements?',
+    options: [
+      {
+        text: 'An Amazon FSx for Lustre file system linked to the S3 bucket',
+        isCorrect: true,
+        why: 'It shows the objects as files, is made for this throughput, and writes the results back to the bucket.',
+      },
+      {
+        text: 'An Amazon EFS file system with the files copied from S3',
+        isCorrect: false,
+        why: 'It is a general file system. It does not reach this throughput, and the copy is extra work.',
+      },
+      {
+        text: 'An Amazon EBS st1 volume on each instance',
+        isCorrect: false,
+        why: 'Each instance would need its own copy of the input.',
+      },
+      {
+        text: 'AWS Storage Gateway in front of the bucket',
+        isCorrect: false,
+        why: 'It serves applications in a data center, and would limit the throughput.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/fsx/latest/LustreGuide/what-is.html',
+      quote:
+        'FSx for Lustre makes it easy and cost-effective to launch and run the popular, high-performance Lustre file system.',
+    },
+  },
+  {
+    id: 'on-premises-nfs-to-s3',
+    domain: 'cost',
+    text: 'Applications in a data center write files to an NFS share, and the disks are almost full. The company wants to keep the files in Amazon S3. The applications cannot change, and need fast access to the files used recently.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Install an Amazon S3 File Gateway in the data center',
+        isCorrect: true,
+        why: 'The applications see an NFS share, the files become objects in S3, and a local cache keeps the recent ones.',
+      },
+      {
+        text: 'Schedule AWS DataSync to copy the share to Amazon S3 each night',
+        isCorrect: false,
+        why: 'It copies the files, but the applications would still depend on the full disks.',
+      },
+      {
+        text: 'Mount an Amazon EFS file system over the internet',
+        isCorrect: false,
+        why: 'The files would not be in S3, there would be no local cache, and EFS is mounted over a private connection.',
+      },
+      {
+        text: 'Order an AWS Snowball Edge device',
+        isCorrect: false,
+        why: 'It moves a large amount of data one time. It is not a share that is used every day.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html',
+      quote:
+        'By using this combination, you can store and retrieve objects in Amazon S3 using industry-standard file protocols such as Network File System (NFS) and Server Message Block (SMB).',
+    },
+  },
+  {
+    id: 'reads-slow-database',
+    domain: 'performing',
+    text: 'A company runs an online store with an Amazon RDS for MySQL database. Business reports run many heavy queries during the day and make the store slow. The reports can use data that is a few minutes old.\n\nWhich solution improves the performance of the store with the **LEAST** change?',
+    options: [
+      {
+        text: 'Create a read replica, and point the reports to it',
+        isCorrect: true,
+        why: 'The heavy queries leave the primary, and a small delay is accepted.',
+      },
+      {
+        text: 'Convert the database to a Multi-AZ DB instance deployment, and point the reports to the standby',
+        isCorrect: false,
+        why: 'The standby of this deployment has no address for reads. It only takes over after a failure.',
+      },
+      {
+        text: 'Move the database to Amazon DynamoDB',
+        isCorrect: false,
+        why: 'This would change the data model and the code of the store and of the reports.',
+      },
+      {
+        text: 'Turn on automated backups, and run the reports on the last backup',
+        isCorrect: false,
+        why: 'Someone would have to restore the backup to a new instance before each report.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html',
+      quote:
+        'You can reduce the load on your primary DB instance by routing queries from your applications to the read replica.',
+    },
+  },
+  {
+    id: 'database-zone-failure',
+    domain: 'resilient',
+    text: 'An application uses one Amazon RDS for PostgreSQL DB instance. The database must keep working when an Availability Zone fails, with no data loss and no change to the application.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Modify the DB instance to a Multi-AZ deployment',
+        isCorrect: true,
+        why: 'The standby in another zone receives every write at the same time, and takes over at the same address.',
+      },
+      {
+        text: 'Create a read replica in another Availability Zone, and promote it after a failure',
+        isCorrect: false,
+        why: 'The copy is asynchronous, so the last writes could be lost, and the application would need the new address.',
+      },
+      {
+        text: 'Take a snapshot every five minutes, and restore it in another Availability Zone',
+        isCorrect: false,
+        why: 'Up to five minutes of data would be lost, and a restore takes time.',
+      },
+      {
+        text: 'Put the DB instance in an Auto Scaling group across two Availability Zones',
+        isCorrect: false,
+        why: 'Amazon RDS instances cannot be in an EC2 Auto Scaling group.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html',
+      quote:
+        'In a Multi-AZ DB instance deployment, Amazon RDS automatically provisions and maintains a synchronous standby replica in a different Availability Zone.',
+    },
+  },
+  {
+    id: 'lambda-many-connections',
+    domain: 'performing',
+    text: 'An AWS Lambda function writes to an Amazon RDS for MySQL database. In peaks, hundreds of copies of the function open connections at the same time, and the database fails with "too many connections". Its CPU is low.\n\nWhich solution solves the problem with the **LEAST** change to the code?',
+    options: [
+      {
+        text: 'Create an Amazon RDS Proxy, and connect the function to it',
+        isCorrect: true,
+        why: 'The proxy keeps a pool of connections and shares them between the copies of the function.',
+      },
+      {
+        text: 'Add read replicas to the database',
+        isCorrect: false,
+        why: 'The function writes, and a replica only answers reads.',
+      },
+      {
+        text: 'Increase the memory of the function',
+        isCorrect: false,
+        why: 'Each copy would still open its own connection.',
+      },
+      {
+        text: 'Move the function to the subnet of the database',
+        isCorrect: false,
+        why: 'The network path is not the problem. The number of connections would be the same.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html',
+      quote:
+        'By using Amazon RDS Proxy, you can allow your applications to pool and share database connections to improve their ability to scale.',
+    },
+  },
+  {
+    id: 'aurora-other-region',
+    domain: 'resilient',
+    text: 'A company runs a critical application on Amazon Aurora in one Region. After the loss of that Region, the database must work in another one within minutes, with a data loss of about one second. Users in the second Region also need fast reads.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use Aurora Global Database, with a secondary cluster in the other Region',
+        isCorrect: true,
+        why: 'The storage replicates with a typical delay below one second, the secondary cluster serves local reads, and it can take over.',
+      },
+      {
+        text: 'Add Aurora Replicas in other Availability Zones',
+        isCorrect: false,
+        why: 'They protect from the loss of a zone, and are all in the same Region.',
+      },
+      {
+        text: 'Copy automated snapshots to the other Region each hour',
+        isCorrect: false,
+        why: 'Up to one hour of data could be lost, and the restore would take longer than some minutes.',
+      },
+      {
+        text: 'Export the database to Amazon S3, with cross-Region replication',
+        isCorrect: false,
+        why: 'The export would be old, and it has to be loaded into a new database.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html',
+      quote:
+        'An Aurora global database consists of one primary AWS Region where your data is written, and up to 10 read-only secondary AWS Regions.',
+    },
+  },
+  {
+    id: 'database-idle-at-night',
+    domain: 'cost',
+    text: 'A company has a MySQL database for an internal application. The use is high for some hours that nobody can predict, and almost zero at night and on weekends. The company wants to pay for what it uses, and to stop choosing instance sizes.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Amazon Aurora Serverless v2 with MySQL compatibility',
+        isCorrect: true,
+        why: 'The capacity follows the load by itself, and the company pays for the capacity in use.',
+      },
+      {
+        text: 'Amazon RDS for MySQL on a large Reserved Instance',
+        isCorrect: false,
+        why: 'It pays for the full capacity all the time, for one or three years.',
+      },
+      {
+        text: 'Amazon RDS for MySQL with a read replica for the peaks',
+        isCorrect: false,
+        why: 'The company would still choose the sizes, and pay for the replica at night.',
+      },
+      {
+        text: 'Amazon DynamoDB with on-demand capacity',
+        isCorrect: false,
+        why: 'It follows the load, but it is not a relational database, so the application would be rewritten.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html',
+      quote:
+        'Aurora serverless is an on-demand, autoscaling configuration for Amazon Aurora.',
+    },
+  },
+  {
+    id: 'scan-by-other-attribute',
+    domain: 'performing',
+    text: 'An Amazon DynamoDB table has `order_id` as its partition key and holds millions of items. A new screen shows all the orders with a given `status`. The application uses a Scan with a filter. It is slow and uses most of the read capacity.\n\nWhich solution improves the performance the **MOST**?',
+    options: [
+      {
+        text: 'Create a global secondary index with `status` as part of its key, and query it',
+        isCorrect: true,
+        why: 'The Query reads only the items with that value, instead of the whole table.',
+      },
+      {
+        text: 'Increase the read capacity units of the table',
+        isCorrect: false,
+        why: 'The Scan would still read every item, and cost more.',
+      },
+      {
+        text: 'Create a local secondary index with `status` as the partition key',
+        isCorrect: false,
+        why: 'A local secondary index keeps the partition key of the table, and cannot be added to a table that exists.',
+      },
+      {
+        text: 'Put DynamoDB Accelerator in front of the table, and keep the Scan',
+        isCorrect: false,
+        why: 'A cache helps when the same read repeats. Each new Scan would still read the whole table.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html',
+      quote:
+        'To speed up queries on non-key attributes, you can create a global secondary index.',
+    },
+  },
+  {
+    id: 'session-store-any-server',
+    domain: 'resilient',
+    text: 'A web application runs on Amazon EC2 instances behind an Application Load Balancer. Each instance keeps the sessions of its users in memory. When Auto Scaling removes an instance, those users have to sign in again.\n\nWhich solution solves the problem with the lowest latency?',
+    options: [
+      {
+        text: 'Keep the sessions in Amazon ElastiCache, with a replica in another Availability Zone',
+        isCorrect: true,
+        why: 'Any instance can read the session, in less than a millisecond, and losing an instance loses nothing.',
+      },
+      {
+        text: 'Turn on sticky sessions in the load balancer',
+        isCorrect: false,
+        why: 'The user stays on one instance, and still loses the session when it goes away.',
+      },
+      {
+        text: 'Keep the sessions on an Amazon EBS volume of each instance',
+        isCorrect: false,
+        why: 'The volume belongs to one instance, so the others would not see the session.',
+      },
+      {
+        text: 'Increase the minimum size of the Auto Scaling group',
+        isCorrect: false,
+        why: 'Fewer instances would be removed, but each one would still hold sessions that can be lost.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html',
+      quote:
+        'The primary purpose of an in-memory key-value store is to provide ultrafast (submillisecond latency) and inexpensive access to copies of data.',
+    },
+  },
+  {
+    id: 'dynamodb-microseconds',
+    domain: 'performing',
+    text: 'A trading application reads the same items of an Amazon DynamoDB table thousands of times per second. The reads take a few milliseconds and must take microseconds. The code should change as little as possible.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Add a DynamoDB Accelerator (DAX) cluster, and use its client',
+        isCorrect: true,
+        why: 'DAX is a cache with the same API as DynamoDB, and answers repeated reads in microseconds.',
+      },
+      {
+        text: 'Add an Amazon ElastiCache cluster, and write the code that fills it',
+        isCorrect: false,
+        why: 'It can be as fast, but the application would have to manage the cache.',
+      },
+      {
+        text: 'Turn on DynamoDB global tables',
+        isCorrect: false,
+        why: 'They bring the data to other Regions. A read still takes milliseconds.',
+      },
+      {
+        text: 'Change the table to on-demand capacity',
+        isCorrect: false,
+        why: 'It changes how the capacity is charged and grows, and not the latency of a read.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html',
+      quote:
+        'As an in-memory cache, DAX reduces the response times of eventually consistent read workloads by an order of magnitude from single-digit milliseconds to microseconds.',
+    },
+  },
+  {
+    id: 'dynamodb-steady-capacity',
+    domain: 'cost',
+    text: 'An application has used an Amazon DynamoDB table in on-demand mode for a year. The traffic is now steady, with small and slow changes during the day. The company wants to reduce the cost, with no risk of throttling when the traffic changes.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Change the table to provisioned mode, with auto scaling',
+        isCorrect: true,
+        why: 'For steady use, provisioned capacity costs less, and auto scaling follows the slow changes.',
+      },
+      {
+        text: 'Keep on-demand mode, and add a DAX cluster',
+        isCorrect: false,
+        why: 'DAX is charged by the hour for each node. It would add a cost.',
+      },
+      {
+        text: 'Change the table to provisioned mode, with the capacity of the average hour',
+        isCorrect: false,
+        why: 'Above the average, the requests would be throttled.',
+      },
+      {
+        text: 'Move the table to the DynamoDB Standard-IA table class',
+        isCorrect: false,
+        why: 'It lowers the storage and raises the price of the requests, which fits tables that are rarely read.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html',
+      quote:
+        'You can choose to use provisioned capacity if you have steady workloads with predictable growth, and if you can reliably forecast capacity requirements for your application.',
+    },
+  },
+  {
+    id: 'players-ranking',
+    domain: 'performing',
+    text: 'A game shows a ranking of the best players that changes several times per second. The ranking is now calculated by a query with ORDER BY on an Amazon RDS database, which is overloaded.\n\nWhich solution meets the requirements with the **LEAST** effort in code?',
+    options: [
+      {
+        text: 'Keep the ranking in a sorted set of Amazon ElastiCache for Valkey or Redis OSS',
+        isCorrect: true,
+        why: 'A sorted set keeps the order at each write, so reading the top players is immediate.',
+      },
+      {
+        text: 'Keep the ranking in Amazon ElastiCache for Memcached',
+        isCorrect: false,
+        why: 'Memcached has no sorted structure. The application would sort the players by itself.',
+      },
+      {
+        text: 'Add read replicas to the database',
+        isCorrect: false,
+        why: 'The heavy query would run in more places, and would still be slow.',
+      },
+      {
+        text: 'Write the scores to Amazon S3, and query them with Amazon Athena',
+        isCorrect: false,
+        why: 'Athena is for analysis. It takes seconds and charges by the data read.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html',
+      quote:
+        'With Valkey or Redis OSS sorted sets you can move the computational complexity of leaderboards from your application to your cluster.',
+    },
+  },
 ];
