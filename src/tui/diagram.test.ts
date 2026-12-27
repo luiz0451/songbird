@@ -51,10 +51,10 @@ test('an arrow joins the boxes, with what was configured on it', () => {
       bucket('reports', 'a.csv'),
     ]),
     [
-      `╭ ${ICONS.role} role ─╮  s3:GetObject  ┌ ${ICONS.bucket} bucket ╌┐`,
-      '│ reader  ├───────────────▶│ reports   │',
-      `╰─────────╯  reports/*     │ ${ICONS.file} a.csv   │`,
-      '                           ┕━━━━━━━━━━━┙',
+      `╭ ${ICONS.role} role ─╮   s3:GetObject  ┌ ${ICONS.bucket} bucket ╌┐`,
+      '│ reader  ├────────────────▶│ reports   │',
+      `╰─────────╯   reports/*     │ ${ICONS.file} a.csv   │`,
+      '                            ┕━━━━━━━━━━━┙',
     ],
   );
 });
@@ -100,9 +100,41 @@ test('shortens the labels to fit', () => {
     role('reader', [allow('arn:aws:s3:::reports/*', 's3:GetObjectVersion')]),
     bucket('reports'),
   ];
-  const lines = draw(infra, 39);
-  assert.ok(lines.every(line => line.length <= 39));
+  const lines = draw(infra, 40);
+  assert.ok(lines.every(line => line.length <= 40));
   assert.match(lines.join('\n'), /…/);
+});
+
+test('draws what is inside a network inside its box', () => {
+  const network: Resource[] = [
+    {arn: 'v', kind: 'vpc', name: 'shop', cidr: '10.0.0.0/16', links: []},
+    ...['a', 'b'].map((zone): Resource => ({
+      arn: `s-${zone}`,
+      parent: 'v',
+      kind: 'subnet',
+      name: `private-${zone}`,
+      cidr: '10.0.1.0/24',
+      zone,
+      routes: [],
+      links: [],
+    })),
+    {
+      arn: 'i',
+      parent: 's-b',
+      kind: 'instance',
+      name: 'web',
+      state: 'running',
+      securityGroups: [],
+      links: [{kind: 'flow', label: 'acts as', to: 'arn:aws:iam::1:role/app'}],
+    },
+    role('app', []),
+  ];
+  const wide = draw(network, 110).join('\n');
+  assert.match(wide, /│ │ private-a +│ │ private-b +│ +│/);
+  assert.match(wide, /│ │ web +│ │ ├─╯/);
+  const narrow = draw(network, 60).join('\n');
+  assert.match(narrow, /│ │ private-a +│ +│/);
+  assert.doesNotMatch(narrow, /private-a.*private-b/);
 });
 
 test('a long object key does not stretch the box', () => {

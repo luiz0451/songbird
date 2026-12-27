@@ -10,6 +10,8 @@ interface Base {
   arn: string;
   name: string;
   links: readonly Link[];
+  /** The ARN of the resource that this one is inside. */
+  parent?: string;
 }
 
 export interface RoleResource extends Base {
@@ -27,8 +29,33 @@ export interface QueueResource extends Base {
   inFlight: number;
 }
 
+export interface VpcResource extends Base {
+  kind: 'vpc';
+  cidr: string;
+}
+
+export interface SubnetResource extends Base {
+  kind: 'subnet';
+  cidr: string;
+  zone: string;
+  /** Without the local one, which every route table has. */
+  routes: ReadonlyArray<{destination: string; target: string}>;
+}
+
+export interface InstanceResource extends Base {
+  kind: 'instance';
+  state: string;
+  securityGroups: readonly string[];
+}
+
 /** Something that exists in the account. */
-export type Resource = RoleResource | BucketResource | QueueResource;
+export type Resource =
+  | RoleResource
+  | BucketResource
+  | QueueResource
+  | VpcResource
+  | SubnetResource
+  | InstanceResource;
 
 /** `arn:aws:s3:::reports/*` is `reports/*`. */
 export function shortArn(arn: string): string {

@@ -16,6 +16,9 @@ export interface Symbols {
     | 'role'
     | 'bucket'
     | 'queue'
+    | 'vpc'
+    | 'subnet'
+    | 'instance'
     | 'file'
     | 'missing'
     | 'everything'
@@ -24,7 +27,7 @@ export interface Symbols {
     | 'diagram',
     string
   >;
-  frames: Record<'plain' | 'bucket' | 'queue' | 'missing', Frame>;
+  frames: Record<'plain' | 'bucket' | 'queue' | 'subnet' | 'missing', Frame>;
   /** Indexed by the sum of up 1, down 2, left 4 and right 8. */
   lines: string;
   spinner: readonly string[];
@@ -54,6 +57,9 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       role: '\uf2c1',
       bucket: '\uf171',
       queue: '\uf01c',
+      vpc: '\uf132',
+      subnet: '\uf00a',
+      instance: '\uf233',
       file: '\uf016',
       missing: '\uf059',
       everything: '\uf069',
@@ -67,6 +73,7 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       bucket: {top: ['┌', '╌', '┐'], bottom: ['┕', '━', '┙'], side: '│'},
       // A pipe.
       queue: {top: ['╒', '═', '╕'], bottom: ['╘', '═', '╛'], side: '│'},
+      subnet: {top: ['┌', '─', '┐'], bottom: ['└', '─', '┘'], side: '│'},
       missing: {top: ['╭', '┄', '╮'], bottom: ['╰', '┄', '╯'], side: '┆'},
     },
     lines: ' │││─╯╮┤─╰╭├─┴┬┼',
@@ -91,6 +98,9 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       role: '@',
       bucket: 'U',
       queue: '=',
+      vpc: '%',
+      subnet: ':',
+      instance: '&',
       file: '-',
       missing: '?',
       everything: '*',
@@ -102,6 +112,7 @@ export const SYMBOLS: Record<SymbolSet, Symbols> = {
       plain: {top: ['+', '-', '+'], bottom: ['+', '-', '+'], side: '|'},
       bucket: {top: ['+', ' ', '+'], bottom: ['+', '=', '+'], side: '|'},
       queue: {top: ['+', '=', '+'], bottom: ['+', '=', '+'], side: '|'},
+      subnet: {top: ['+', '-', '+'], bottom: ['+', '-', '+'], side: '|'},
       missing: {top: ['+', '.', '+'], bottom: ['+', '.', '+'], side: ':'},
     },
     lines: ' |||-+++-+++-+++',

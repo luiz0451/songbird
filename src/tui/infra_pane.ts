@@ -13,6 +13,7 @@ import {drawDiagram} from './diagram.ts';
 import {describe} from './resource_views.ts';
 import {borderOf} from './symbols.ts';
 import {scrollStyle, type Role, type Theme} from './theme.ts';
+import type {Symbols} from './symbols.ts';
 
 const LINKS: Record<Link['kind'], {role: Role; head: 'pass' | 'stop'}> = {
   allow: {role: 'accent', head: 'pass'},
@@ -106,23 +107,40 @@ function createPane(
   };
 }
 
+/** The diagram has the whole text. */
+function fit(text: string, room: number, {ellipsis}: Symbols): string {
+  if (text.length <= room) return text;
+  return room > ellipsis.length
+    ? text.slice(0, room - ellipsis.length) + ellipsis
+    : '';
+}
+
 /** A tree of any resources: it fits beside the command line. */
 export function createTreePane(renderer: CliRenderer, theme: Theme): InfraPane {
   const {symbols} = theme;
-  const drawItem = (item: Resource, isFresh: boolean): TextChunk[] => {
+  const drawItem = (
+    item: Resource,
+    isFresh: boolean,
+    margin: string,
+    width: number,
+  ): TextChunk[] => {
     const {style, summary} = describe(item, symbols);
+    const taken = `${margin}  ${item.name} ${item.kind}  `.length;
     return [
+      fg(theme.muted)(margin),
       fg(isFresh ? theme.value : theme[style.color])(
         `${isFresh ? symbols.fresh : symbols.icons[style.icon]} `,
       ),
       bold(fg(theme.text)(item.name)),
-      fg(theme.muted)(` ${item.kind}  ${summary}\n`),
+      fg(theme.muted)(
+        ` ${item.kind}  ${fit(summary, width - taken, symbols)}\n`,
+      ),
       ...item.links.flatMap(({kind, label, to}, index) => {
         const {role, head} = LINKS[kind];
         const arrow = `${symbols.lines.charAt(12)}${symbols.heads[head]}`;
         const branch = index === item.links.length - 1 ? 'last' : 'next';
         return [
-          fg(theme.muted)(`  ${symbols.branch[branch]} `),
+          fg(theme.muted)(`${margin}  ${symbols.branch[branch]} `),
           fg(theme[role])(`${label} ${arrow} `),
           fg(theme.text)(`${shortArn(to)}\n`),
         ];
@@ -133,8 +151,24 @@ export function createTreePane(renderer: CliRenderer, theme: Theme): InfraPane {
     renderer,
     theme,
     `${symbols.icons.account} Your account, live`,
-    (infra, fresh) =>
-      infra.flatMap(item => drawItem(item, fresh.has(item.arn))),
+    (infra, fresh, width) => {
+      const byArn = new Map(infra.map(item => [item.arn, item]));
+      const drawInside = (
+        parent: string | undefined,
+        margin: string,
+      ): TextChunk[] =>
+        infra
+          .filter(
+            item =>
+              (byArn.has(item.parent ?? '') ? item.parent : undefined) ===
+              parent,
+          )
+          .flatMap(item => [
+            ...drawItem(item, fresh.has(item.arn), margin, width),
+            ...drawInside(item.arn, `${margin}  `),
+          ]);
+      return drawInside(undefined, '');
+    },
   );
 }
 

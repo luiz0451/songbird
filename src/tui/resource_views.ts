@@ -1,4 +1,4 @@
-import type {Resource} from '../infra/infra.ts';
+import type {Resource, SubnetResource} from '../infra/infra.ts';
 import type {Token} from './highlight.ts';
 import type {Symbols} from './symbols.ts';
 import type {Role} from './theme.ts';
@@ -26,6 +26,13 @@ function shortKey(key: string, ellipsis: string): string {
   return key.length > MAX_KEY
     ? ellipsis + key.slice(ellipsis.length - MAX_KEY)
     : key;
+}
+
+function routeText({
+  destination,
+  target,
+}: SubnetResource['routes'][number]): string {
+  return `${destination} to ${target}`;
 }
 
 /** A new kind of resource does not compile until it has a view here. */
@@ -86,6 +93,38 @@ const VIEWS: {
       ];
     },
   },
+  vpc: {
+    icon: 'vpc',
+    color: 'accent',
+    frame: 'plain',
+    summary: ({cidr}) => cidr,
+    body: ({cidr}) => [[{text: cidr, role: 'muted'}]],
+  },
+  subnet: {
+    icon: 'subnet',
+    color: 'muted',
+    frame: 'subnet',
+    summary: ({cidr, zone, routes}) =>
+      [cidr, zone, ...routes.map(routeText)].join(', '),
+    body: ({cidr, zone, routes}) => [
+      [{text: `${cidr} ${zone}`, role: 'muted'}],
+      ...routes.map((route): Token[] => [
+        {text: routeText(route), role: 'value'},
+      ]),
+    ],
+  },
+  instance: {
+    icon: 'instance',
+    color: 'right',
+    frame: 'plain',
+    summary: ({state, securityGroups}) => [state, ...securityGroups].join(', '),
+    body: ({state, securityGroups}) => [
+      [{text: state, role: state === 'running' ? 'right' : 'muted'}],
+      ...securityGroups.map((group): Token[] => [
+        {text: `group ${group}`, role: 'muted'},
+      ]),
+    ],
+  },
 };
 
 /** Where an arrow points when nothing in the account matches. */
@@ -127,6 +166,12 @@ export function describe(item: Resource, symbols: Symbols): Look {
       return look(VIEWS.bucket, item, symbols);
     case 'queue':
       return look(VIEWS.queue, item, symbols);
+    case 'vpc':
+      return look(VIEWS.vpc, item, symbols);
+    case 'subnet':
+      return look(VIEWS.subnet, item, symbols);
+    case 'instance':
+      return look(VIEWS.instance, item, symbols);
     default:
       return item satisfies never;
   }

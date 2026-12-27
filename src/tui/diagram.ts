@@ -12,6 +12,10 @@ import type {Role} from './theme.ts';
 /** Rows of an arrow: what it does, the line, and the target as configured. */
 const LANE = 3;
 const MIN_LABEL = 8;
+/** From the side of a box to what is inside. */
+const PADDING = 2;
+/** How much of the width a box may take before its children wrap. */
+const BOX_SHARE = 0.6;
 
 const LINK_COLORS: Record<Link['kind'], Role> = {
   allow: 'accent',
@@ -31,6 +35,10 @@ interface Box {
   style: BoxStyle;
   body: Token[][];
   fresh: boolean;
+  /** The boxes drawn inside this one. */
+  children: Box[];
+  /** The box that this one is drawn inside of. */
+  outer?: Box;
   level: number;
   x: number;
   y: number;
@@ -108,6 +116,11 @@ function shorten(text: string, limit: number, ellipsis: string): string {
     : text;
 }
 
+/** The arrows and the columns only know the outermost boxes. */
+function rootOf(box: Box): Box {
+  return box.outer ? rootOf(box.outer) : box;
+}
+
 function lengthOf(row: readonly Token[]): number {
   return row.reduce((sum, {text}) => sum + text.length, 0);
 }
@@ -121,6 +134,7 @@ function createBox(
   return {
     ...look,
     title: heading,
+    children: [],
     level: 0,
     x: 0,
     y: 0,
@@ -150,7 +164,14 @@ function connect(
       ),
     ]),
   );
+  for (const {arn, parent = ''} of infra) {
+    const [box, outer] = [boxes.get(arn), boxes.get(parent)];
+    if (!box || !outer) continue;
+    box.outer = outer;
+    outer.children.push(box);
+  }
   const arrows: Arrow[] = [];
+  /** Between roots: a box moves with everything inside it. */
   const next = new Map<Box, Box[]>();
 
   const reaches = (from: Box, target: Box): boolean =>
@@ -188,7 +209,7 @@ function connect(
       }
       for (const target of targets) {
         // An arrow back would cross the drawing. Name the box again instead.
-        const to = reaches(target, from)
+        const to = reaches(rootOf(target), rootOf(from))
           ? extra(
               `${arn} ${target.key}`,
               'seen',
@@ -196,38 +217,79 @@ function connect(
               target.style,
             )
           : target;
-        next.set(from, [...(next.get(from) ?? []), to]);
-        pushAfter(to, from.level + 1);
+        next.set(rootOf(from), [...(next.get(rootOf(from)) ?? []), rootOf(to)]);
+        pushAfter(rootOf(to), rootOf(from).level + 1);
         arrows.push({from, to, link, lane: 0});
       }
     }
   }
 
   // What nothing points at goes with the things that are pointed at.
-  const joined = new Set(arrows.flatMap(({from, to}) => [from, to]));
+  const joined = new Set(
+    arrows.flatMap(({from, to}) => [rootOf(from), rootOf(to)]),
+  );
   if (arrows.length) {
     for (const box of boxes.values()) if (!joined.has(box)) box.level = 1;
   }
-  return {boxes: [...boxes.values()], arrows};
+  const roots = [...boxes.values()].filter(box => !box.outer);
+  return {boxes: roots, arrows};
+}
+
+/**
+ * Makes each box as large as its children, side by side while they fit in the
+ * limit. Their places are still relative to the box.
+ */
+function fitChildren(box: Box, limit: number): void {
+  let [x, y, rowHeight] = [PADDING, box.height - 1, 0];
+  for (const child of box.children) {
+    fitChildren(child, limit - PADDING * 2);
+    if (x > PADDING && x + child.width + PADDING > limit) {
+      [x, y, rowHeight] = [PADDING, y + rowHeight, 0];
+    }
+    child.x = x;
+    child.y = y;
+    x += child.width + 1;
+    rowHeight = Math.max(rowHeight, child.height);
+    box.width = Math.max(box.width, child.x + child.width + PADDING);
+    box.height = y + rowHeight + 1;
+  }
+}
+
+/** Turns the places of the children into places in the drawing. */
+function settleChildren(box: Box): void {
+  for (const child of box.children) {
+    child.x += box.x;
+    child.y += box.y;
+    settleChildren(child);
+  }
+}
+
+/** Several arrows to one box arrive one under the other. */
+function assignLanes(arrows: readonly Arrow[]): void {
+  const incoming = new Map<Box, number>();
+  for (const arrow of arrows) {
+    const lane = incoming.get(arrow.to) ?? 0;
+    arrow.lane = lane;
+    incoming.set(arrow.to, lane + 1);
+    // A box with children grows below its own rows, so this holds for both.
+    arrow.to.height = Math.max(arrow.to.height, (lane + 1) * LANE);
+  }
 }
 
 function placeRows(columns: readonly Box[][], arrows: readonly Arrow[]): void {
   // From the right, so that a box can stand beside what it points at.
   for (const column of columns.toReversed()) {
     const order = (box: Box) => {
-      const first = arrows.findIndex(({to}) => to === box);
+      const first = arrows.findIndex(({to}) => rootOf(to) === box);
       return first < 0 ? arrows.length : first;
     };
     column.sort((one, other) => order(one) - order(other));
     let free = 0;
     for (const box of column) {
-      const incoming = arrows.filter(({to}) => to === box);
-      for (const [lane, arrow] of incoming.entries()) arrow.lane = lane;
-      box.height = Math.max(box.height, incoming.length * LANE);
-      const targets = arrows.filter(({from}) => from === box);
+      const targets = arrows.filter(({from}) => rootOf(from) === box);
       box.y = Math.max(
         free,
-        Math.min(...targets.map(({to}) => to.y), Infinity),
+        Math.min(...targets.map(({to}) => rootOf(to).y), Infinity),
       );
       if (!Number.isFinite(box.y)) box.y = free;
       free = box.y + box.height;
@@ -255,6 +317,7 @@ function drawBox(canvas: Canvas, box: Box, symbols: Symbols): void {
   }
   const base = bottom[0] + bottom[1].repeat(across) + bottom[2];
   canvas.put(x, y + height - 1, base, color);
+  for (const child of box.children) drawBox(canvas, child, symbols);
 }
 
 function drawArrow(
@@ -265,10 +328,10 @@ function drawArrow(
   {heads, ellipsis}: Symbols,
 ): void {
   const color = LINK_COLORS[link.kind];
-  const start = from.x + from.width;
+  const start = rootOf(from).x + rootOf(from).width;
   const exit = from.y + 1;
   const row = to.y + 1 + lane * LANE;
-  const end = to.x - 1;
+  const end = rootOf(to).x - 1;
   for (let x = start; x < end; x += 1) {
     if (x < bus) canvas.line(x, exit, LEFT | RIGHT, color);
     else if (x > bus) canvas.line(x, row, LEFT | RIGHT, color);
@@ -286,7 +349,7 @@ function drawArrow(
   }
   canvas.put(end, row, link.kind === 'deny' ? heads.stop : heads.pass, color);
 
-  const text = to.x - 2 - label;
+  const text = rootOf(to).x - 2 - label;
   canvas.put(text, row - 1, shorten(link.label, label, ellipsis), color);
   const target = shortArn(link.to);
   if (target !== to.name) {
@@ -307,16 +370,20 @@ export function drawDiagram(
   const {boxes, arrows} = connect(infra, fresh, symbols);
   const columns: Box[][] = [];
   for (const box of boxes) (columns[box.level] ??= []).push(box);
+  assignLanes(arrows);
+  for (const box of boxes) fitChildren(box, Math.floor(width * BOX_SHARE));
   placeRows(columns, arrows);
 
   const widths = columns.map(column =>
     Math.max(...column.map(box => box.width)),
   );
   // One vertical track for each box that sends arrows to the next column.
-  const senders = columns.map(column =>
-    column.filter(box => arrows.some(({from}) => from === box)),
-  );
-  const gaps = senders.slice(0, -1).map(({length}) => length * 2 + 2);
+  const senders = columns.map((_, level) => [
+    ...new Set(
+      arrows.map(({from}) => from).filter(box => rootOf(box).level === level),
+    ),
+  ]);
+  const gaps = senders.slice(0, -1).map(({length}) => length * 2 + 3);
   const wanted = Math.max(
     0,
     ...arrows.map(({link, to}) =>
@@ -337,6 +404,7 @@ export function drawDiagram(
     for (const box of column) {
       box.x = x;
       box.width = widths[level] ?? box.width;
+      settleChildren(box);
     }
     x += (widths[level] ?? 0) + (gaps[level] ?? 0) + label;
   }
@@ -344,14 +412,14 @@ export function drawDiagram(
   const canvas = new Canvas(symbols.lines);
   // Arrows first: one that skips a column passes behind the boxes.
   for (const arrow of arrows) {
-    const track = senders[arrow.from.level]?.indexOf(arrow.from) ?? 0;
-    const bus = arrow.from.x + arrow.from.width + 1 + track * 2;
+    const track = senders[rootOf(arrow.from).level]?.indexOf(arrow.from) ?? 0;
+    const bus = rootOf(arrow.from).x + rootOf(arrow.from).width + 1 + track * 2;
     drawArrow(canvas, arrow, bus, label, symbols);
   }
   for (const box of boxes) drawBox(canvas, box, symbols);
   for (const {from, link} of arrows) {
     canvas.put(
-      from.x + from.width - 1,
+      rootOf(from).x + rootOf(from).width - 1,
       from.y + 1,
       symbols.lines.charAt(UP | DOWN | RIGHT),
       LINK_COLORS[link.kind],

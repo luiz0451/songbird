@@ -13,6 +13,7 @@ import {
 } from '@aws-sdk/client-sqs';
 import type {Aws} from '../floci/aws.ts';
 import {shortArn, type Link, type Resource} from './infra.ts';
+import {readNetwork} from './network.ts';
 import {policyLinks} from './policy.ts';
 
 /** Finds the resources of one service. A new service is one more of these. */
@@ -117,7 +118,12 @@ const readQueues: Reader = async ({sqs}) => {
   );
 };
 
-const READERS: readonly Reader[] = [readRoles, readBuckets, readQueues];
+const READERS: readonly Reader[] = [
+  readNetwork,
+  readRoles,
+  readBuckets,
+  readQueues,
+];
 
 /** Everything the readers know how to find in the account. */
 export async function readInfra(aws: Aws): Promise<Resource[]> {
