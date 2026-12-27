@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {highlightAnswer, highlightCommand, type Token} from './highlight.ts';
+import {
+  highlightAnswer,
+  highlightCommand,
+  highlightTemplate,
+  type Token,
+} from './highlight.ts';
 
 const joined = (tokens: Token[]) => tokens.map(({text}) => text).join('');
 const colored = (tokens: Token[]) =>
@@ -43,4 +48,16 @@ test('no character is lost, even in an unfinished command', () => {
     assert.equal(joined(highlightCommand(text)), text);
     assert.equal(joined(highlightAnswer(`{${text}`)), `{${text}`);
   }
+});
+
+test('the links of a template have their own color', () => {
+  const roles = Object.fromEntries(
+    highlightTemplate('Id: !Ref Vpc # why\nArn: "a" ${X.Arn}').map(
+      ({text, role}) => [text, role],
+    ),
+  );
+  assert.equal(roles['Id'], 'info');
+  assert.equal(roles['!Ref'], 'name');
+  assert.equal(roles['# why'], 'muted');
+  assert.equal(roles['${X.Arn}'], 'value');
 });

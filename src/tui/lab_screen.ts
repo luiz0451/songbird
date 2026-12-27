@@ -22,6 +22,7 @@ import {
   type Ui,
 } from './screen.ts';
 import type {Symbols} from './symbols.ts';
+import {createTemplatePane} from './template_pane.ts';
 import {scrollStyle, wireStyle, type Role, type Theme} from './theme.ts';
 
 const LAB_KEYS: readonly KeyHint[] = [
@@ -42,6 +43,10 @@ const diagramKeys = ({move}: Symbols): readonly KeyHint[] => [
   [move, 'move'],
   ['esc', 'back to the lab'],
 ];
+const TEMPLATE_KEYS: readonly KeyHint[] = [
+  ['ctrl+s', 'deploy'],
+  ['esc', 'back to the lab'],
+];
 /** Only in the help: it is not for every lab. */
 const RESTART: KeyHint = ['r', 'restart the lab from zero'];
 /** Below this width the checks go under the text. */
@@ -59,6 +64,7 @@ export interface AccountView {
 const PHASES: Record<LabState['phase'], readonly [Role, string]> = {
   preparing: ['value', 'Preparing'],
   ready: ['accent', 'Ready'],
+  deploying: ['value', 'Deploying'],
   checking: ['value', 'Checking'],
   checked: ['wrong', 'Not yet'],
   failed: ['wrong', 'Error'],
@@ -97,7 +103,26 @@ function describeError(error: unknown): string {
   if ('code' in error && error.code === 'ECONNREFUSED') {
     return 'Floci did not answer. Open Songbird again to start it.';
   }
-  return `${error.message || error.name}\n\nPress **r** to try again.`;
+  return error.message || error.name;
+}
+
+/** Of the last template, for the editor. */
+function describeDeployment({
+  phase,
+  deployment,
+}: LabState): readonly [Role, string] {
+  if (phase === 'deploying') return ['value', 'Deploying'];
+  if (deployment === 'deployed') {
+    return ['right', 'Deployed. Go back to the lab and check.'];
+  }
+  if (deployment === 'unchanged') {
+    return [
+      'value',
+      'Nothing to deploy: the stack already has this template. It does not see what you changed with the AWS CLI.',
+    ];
+  }
+  if (deployment) return ['wrong', describeError(deployment.error)];
+  return ['muted', 'Change what is wrong and deploy it.'];
 }
 
 interface Notice {
@@ -122,10 +147,14 @@ export function createLabScreen(
   const {lab} = session;
   let hintShown = false;
   let typing = false;
+  let editing = false;
   /** The command line grows the first time and stays, with its output. */
   let wasUsed = false;
 
-  const layout = createLayout(ui, lab.title, LAB_KEYS);
+  const labKeys = lab.template
+    ? LAB_KEYS.toSpliced(2, 0, ['e', 'template'])
+    : LAB_KEYS;
+  const layout = createLayout(ui, lab.title, labKeys);
   const noticeTitle = new TextRenderable(renderer, {});
   const noticeText = createMarkdown(ui, '');
   const notice = new BoxRenderable(renderer, {visible: false, gap: 1});
@@ -174,12 +203,18 @@ export function createLabScreen(
   const diagram = createDiagramPane(renderer, theme);
   diagram.view.visible = false;
   layout.add(diagram.view);
+  const template = createTemplatePane(renderer, theme, () => {
+    session.template = template.text();
+    void session.deploy();
+  });
+  template.view.visible = false;
+  layout.add(template.view);
 
   const noticeFor = (state: LabState): Notice | undefined => {
     if (state.phase === 'failed') {
       return {
         title: bold(fg(theme.wrong)('Error')),
-        text: describeError(state.error),
+        text: `${describeError(state.error)}\n\nPress **r** to try again.`,
       };
     }
     if (isSolved(state)) {
@@ -199,6 +234,7 @@ export function createLabScreen(
     const passed = state.results.filter(Boolean).length;
     checksArea.title = ` Checks ${passed}/${lab.checks.length} `;
     checks.content = checkList(theme, lab.checks, state);
+    template.setMessage(...describeDeployment(state));
     const message = noticeFor(state);
     notice.visible = message !== undefined;
     if (message && message.text !== noticeText.content) {
@@ -240,10 +276,23 @@ export function createLabScreen(
     diagram.focus();
   };
 
+  const enterTemplate = () => {
+    editing = true;
+    template.setText(session.template);
+    template.view.visible = true;
+    body.visible = false;
+    layout.setKeys(TEMPLATE_KEYS, true);
+    template.focus();
+  };
+
   const enterLab = () => {
+    if (editing) session.template = template.text();
+    editing = false;
+    template.view.visible = false;
+    template.blur();
     typing = false;
     showDiagram(false);
-    layout.setKeys(LAB_KEYS);
+    layout.setKeys(labKeys);
     pane.blur();
     arrange();
     // Arrows and page keys scroll the text.
@@ -274,6 +323,7 @@ export function createLabScreen(
     },
     t: enterCommands,
     d: enterDiagram,
+    ...(lab.template && {e: enterTemplate}),
     escape: leave,
   };
   const stopListening = session.subscribe(draw);
@@ -284,14 +334,14 @@ export function createLabScreen(
   return {
     view: layout.view,
     keys: () =>
-      typing || diagram.view.visible
+      typing || editing || diagram.view.visible
         ? layout.keys()
         : [...layout.keys(), RESTART],
     loss: () =>
       isSolved(session.state) || session.state.phase === 'failed'
         ? undefined
         : 'This lab is not solved, and it starts over the next time.',
-    isTyping: () => typing,
+    isTyping: () => typing || editing,
     onResize: arrange,
     close() {
       stopListening();
@@ -299,6 +349,12 @@ export function createLabScreen(
       onClose?.();
     },
     onKey(key) {
+      if (editing) {
+        if (key.name !== 'escape') return;
+        key.preventDefault();
+        enterLab();
+        return;
+      }
       if (typing) {
         if (key.name !== 'escape') return;
         key.preventDefault();

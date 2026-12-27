@@ -21,6 +21,13 @@ const COMMAND_RULES: readonly Rule[] = [
   [/'\s*[{[][^']*'?/y, 'json'],
   [/'[^']*'?|"(?:[^"\\]|\\.)*"?/y, 'right'],
 ];
+const TEMPLATE_RULES: readonly Rule[] = [
+  [/#.*/y, 'muted'],
+  [/!\w+/y, 'name'],
+  [/\$\{[^}\n]*\}/y, 'value'],
+  [/[\w:]+(?=:(?:\s|$))/y, 'info'],
+  [/"[^"\n]*"?/y, 'right'],
+];
 
 function tokenize(text: string, rules: readonly Rule[]): Token[] {
   const tokens: Token[] = [];
@@ -57,6 +64,11 @@ function tokenize(text: string, rules: readonly Rule[]): Token[] {
 
 export function highlightCommand(command: string): Token[] {
   return tokenize(command, COMMAND_RULES);
+}
+
+/** CloudFormation, in YAML. What connects two resources stands out. */
+export function highlightTemplate(template: string): Token[] {
+  return tokenize(template, TEMPLATE_RULES);
 }
 
 /** Colors JSON. Any other answer, such as a table, stays as it came. */
