@@ -1,12 +1,18 @@
 import {parseArgs} from 'node:util';
 import {createCliRenderer} from '@opentui/core';
+import {FLASHCARDS} from './content/flashcards.ts';
+import {QUESTIONS} from './content/questions.ts';
 import {createAws, labAccountId, localAwsEnv} from './floci/aws.ts';
 import {watchInfra} from './infra/watch.ts';
-import {IAM_1} from './labs/iam_1.ts';
+import {LABS} from './labs/labs.ts';
 import {LabSession} from './labs/session.ts';
-import {createApp} from './tui/app.ts';
-import {createLabScreen} from './tui/lab_screen.ts';
+import {
+  loadProgress,
+  progressPath,
+  saveProgress,
+} from './storage/progress_file.ts';
 import {createUi} from './tui/screen.ts';
+import {startStudyApp} from './tui/study_app.ts';
 import {terminalTheme, themeFor} from './tui/theme.ts';
 
 const TERMINAL_REPLY_MS = 300;
@@ -20,8 +26,9 @@ const {values: flags} = parseArgs({
   },
 });
 const symbolSet = flags.ascii ? 'ascii' : 'nerd';
-const aws = createAws(labAccountId(0));
-const session = new LabSession(IAM_1, aws);
+const path = progressPath(process.env);
+// Before the interface opens, so that a broken file can be told in plain text.
+const progress = loadProgress(path);
 const renderer = await createCliRenderer({exitOnCtrlC: false});
 const terminalColors = flags['songbird-colors']
   ? undefined
@@ -33,25 +40,31 @@ const theme =
   terminalColors ??
   themeFor(await renderer.waitForThemeMode(TERMINAL_REPLY_MS), symbolSet);
 
-const stop = new AbortController();
-const ui = createUi(renderer, theme);
-const quit = () => {
-  stop.abort();
-  renderer.destroy();
-  void session.close();
-};
-const app = createApp(ui, quit);
-const account = createLabScreen(ui, session, {
-  env: localAwsEnv(aws, process.env),
-  confirm: app.confirm,
-  leave: quit,
-});
-app.show(account);
-await session.open();
-await watchInfra(
-  aws,
-  infra => {
-    account.update(infra);
+const sessions: LabSession[] = [];
+
+const app = startStudyApp(createUi(renderer, theme), {
+  labs: LABS,
+  questions: QUESTIONS,
+  flashcards: FLASHCARDS,
+  progress,
+  save: next => {
+    saveProgress(path, next);
   },
-  stop.signal,
-);
+  startLab: lab => {
+    const aws = createAws(labAccountId(LABS.indexOf(lab)));
+    const session = new LabSession(lab, aws);
+    sessions.push(session);
+    return {
+      session,
+      env: localAwsEnv(aws, process.env),
+      watchAccount: (onRead, signal) => watchInfra(aws, onRead, signal),
+    };
+  },
+  now: () => new Date(),
+  random: Math.random,
+  quit: () => {
+    app.close();
+    renderer.destroy();
+    void Promise.all(sessions.map(session => session.close()));
+  },
+});
