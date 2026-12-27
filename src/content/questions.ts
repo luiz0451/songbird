@@ -2259,4 +2259,643 @@ export const QUESTIONS: readonly Question[] = [
         'CloudFront Functions is ideal for lightweight, short-running functions for the following use cases:',
     },
   },
+  {
+    id: 'block-one-address',
+    domain: 'secure',
+    text: 'Servers in a public subnet receive attacks from one range of IP addresses, on several TCP ports. The company wants to block this range for the whole subnet, and keep everything else as it is.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Add a deny rule for the range to the network ACL of the subnet, with a lower number than the allow rules',
+        isCorrect: true,
+        why: 'A network ACL can deny, and the rule with the lowest number that matches is applied.',
+      },
+      {
+        text: 'Add a deny rule for the range to the security group of the servers',
+        isCorrect: false,
+        why: 'A security group only has allow rules.',
+      },
+      {
+        text: 'Add a deny rule for the range to the network ACL, with the highest number',
+        isCorrect: false,
+        why: 'An allow rule with a lower number would match first.',
+      },
+      {
+        text: 'Remove the route to the internet gateway from the route table',
+        isCorrect: false,
+        why: 'It blocks the range and everybody else.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html',
+      quote: 'Each rule can either allow or deny traffic.',
+    },
+  },
+  {
+    id: 'sql-injection-on-site',
+    domain: 'secure',
+    text: 'A web application behind an Application Load Balancer is attacked with SQL injection and cross-site scripting. The company must block these requests before they reach the servers, without changing the application.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Associate an AWS WAF web ACL with the load balancer, with the AWS managed rules for these attacks',
+        isCorrect: true,
+        why: 'WAF looks at the content of each HTTP request, and AWS maintains the rules.',
+      },
+      {
+        text: 'Subscribe to AWS Shield Advanced only',
+        isCorrect: false,
+        why: 'Its focus is floods of traffic. The filter for the content of a request is AWS WAF.',
+      },
+      {
+        text: 'Create a network ACL that denies the addresses of the attackers',
+        isCorrect: false,
+        why: 'The addresses change, and a network ACL does not see the content of a request.',
+      },
+      {
+        text: 'Turn on Amazon GuardDuty',
+        isCorrect: false,
+        why: 'It detects threats from logs. It does not stop a request on its way.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html',
+      quote:
+        'AWS WAF is a web application firewall that lets you monitor the HTTP(S) requests that are forwarded to your protected web application resources.',
+    },
+  },
+  {
+    id: 'admin-access-no-open-port',
+    domain: 'secure',
+    text: 'Administrators need a shell on Amazon EC2 instances in private subnets. The security team does not accept open inbound ports, SSH keys or bastion hosts, and wants to control the access with IAM.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use AWS Systems Manager Session Manager',
+        isCorrect: true,
+        why: 'The agent on the instance opens the connection from inside, and IAM policies say who can start a session.',
+      },
+      {
+        text: 'Create a bastion host in a public subnet, with its port 22 open only to the office',
+        isCorrect: false,
+        why: 'It has an open port, keys, and one more server to manage.',
+      },
+      {
+        text: 'Give each instance a public IP address and a security group for the office',
+        isCorrect: false,
+        why: 'The instances would be exposed, with port 22 open.',
+      },
+      {
+        text: 'Connect with a VPN, and use SSH with keys',
+        isCorrect: false,
+        why: 'The network would be private, and the keys and port 22 would remain.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html',
+      quote:
+        'Session Manager provides secure node management without the need to open inbound ports, maintain bastion hosts, or manage SSH keys.',
+    },
+  },
+  {
+    id: 'too-many-requests-one-client',
+    domain: 'secure',
+    text: 'A public API behind an Application Load Balancer becomes slow when a few clients send thousands of requests per minute. The addresses of these clients change every day.\n\nWhich solution limits them with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'An AWS WAF web ACL with a rate-based rule by IP address',
+        isCorrect: true,
+        why: 'It counts the requests of each address, and blocks it while it is over the limit.',
+      },
+      {
+        text: 'A network ACL that denies the addresses, updated each day',
+        isCorrect: false,
+        why: 'Someone would have to find and change the addresses every day.',
+      },
+      {
+        text: 'A security group that accepts fewer connections',
+        isCorrect: false,
+        why: 'A security group has no limit by number of requests.',
+      },
+      {
+        text: 'An Auto Scaling group with a higher maximum',
+        isCorrect: false,
+        why: 'The company would pay to serve the abuse.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html',
+      quote:
+        'A rate-based rule counts incoming requests and rate limits requests when they are coming at too fast a rate.',
+    },
+  },
+  {
+    id: 'database-only-from-web-tier',
+    domain: 'secure',
+    text: 'Web servers in an Auto Scaling group connect to an Amazon RDS for MySQL database. Only these servers may reach the database. Their addresses change when the group grows.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'In the security group of the database, allow port 3306 from the security group of the web servers',
+        isCorrect: true,
+        why: 'The rule follows the group, so new servers are accepted and nothing else is.',
+      },
+      {
+        text: 'In the security group of the database, allow port 3306 from the address of each server',
+        isCorrect: false,
+        why: 'The rules would be wrong each time that the group changes.',
+      },
+      {
+        text: 'In the security group of the database, allow port 3306 from the whole VPC',
+        isCorrect: false,
+        why: 'It works, and also lets in everything else in the VPC.',
+      },
+      {
+        text: 'In the security group of the web servers, allow inbound port 3306 from the database',
+        isCorrect: false,
+        why: 'The connection starts at the web servers, so the rule must be on the side of the database.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html',
+      quote:
+        'For example, after you associate a security group with an EC2 instance, it controls the inbound and outbound traffic for the instance.',
+    },
+  },
+  {
+    id: 'find-personal-data-in-s3',
+    domain: 'secure',
+    text: 'A company has hundreds of Amazon S3 buckets, filled by many teams. The company must find out which ones have personal data, such as credit card numbers, and keep checking.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Turn on Amazon Macie for the buckets',
+        isCorrect: true,
+        why: 'It reads the objects and finds sensitive data with machine learning and patterns.',
+      },
+      {
+        text: 'Turn on Amazon GuardDuty',
+        isCorrect: false,
+        why: 'It looks for threats in the activity of the account, and not for personal data.',
+      },
+      {
+        text: 'Turn on Amazon Inspector',
+        isCorrect: false,
+        why: 'It looks for vulnerabilities in instances, images and functions.',
+      },
+      {
+        text: 'Write an AWS Lambda function that reads each object and looks for numbers',
+        isCorrect: false,
+        why: 'The company would write and maintain what Macie already does.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html',
+      quote:
+        'Amazon Macie is a data security service that discovers sensitive data by using machine learning and pattern matching, provides visibility into data security risks, and enables automated protection against those risks.',
+    },
+  },
+  {
+    id: 'strange-api-calls',
+    domain: 'secure',
+    text: 'A company fears that the access keys of an employee were stolen. It wants to be warned when there are API calls from strange places, or traffic to known malicious addresses, without installing agents.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Turn on Amazon GuardDuty, and send its findings to the team with Amazon EventBridge and Amazon SNS',
+        isCorrect: true,
+        why: 'It analyzes the logs of the account with threat lists and machine learning.',
+      },
+      {
+        text: 'Turn on Amazon Macie, and send its findings to the team',
+        isCorrect: false,
+        why: 'It finds sensitive data in Amazon S3.',
+      },
+      {
+        text: 'Turn on AWS Config, and create a rule for access keys',
+        isCorrect: false,
+        why: 'It says how the resources are configured, and not whether someone behaves in a strange way.',
+      },
+      {
+        text: 'Turn on AWS CloudTrail, and read the events each week',
+        isCorrect: false,
+        why: 'It records the calls, but the team would have to find the strange ones, and late.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html',
+      quote:
+        'GuardDuty uses threat intelligence feeds, such as lists of malicious IP addresses and domains, file hashes, and machine learning (ML) models to identify suspicious and potentially malicious activity in your AWS environment.',
+    },
+  },
+  {
+    id: 'old-packages-on-servers',
+    domain: 'secure',
+    text: 'A company runs Amazon EC2 instances and container images in Amazon ECR. The security team must know all the time which ones have software with known vulnerabilities, also when a new vulnerability is published.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Turn on Amazon Inspector',
+        isCorrect: true,
+        why: 'It finds the instances and images, and scans them again when something changes or a new vulnerability appears.',
+      },
+      {
+        text: 'Turn on Amazon GuardDuty',
+        isCorrect: false,
+        why: 'It detects suspicious activity, and not old packages.',
+      },
+      {
+        text: 'Create an AWS Config rule for the instance type',
+        isCorrect: false,
+        why: 'It checks configuration. It does not know which packages have vulnerabilities.',
+      },
+      {
+        text: 'Create new instances every month',
+        isCorrect: false,
+        why: 'Between two months nobody would know, and the images would keep the same packages.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html',
+      quote:
+        'Amazon Inspector is a vulnerability management service that automatically discovers workloads and continually scans them for software vulnerabilities and unintended network exposure.',
+    },
+  },
+  {
+    id: 'who-deleted-the-bucket',
+    domain: 'secure',
+    text: 'An Amazon S3 bucket was deleted last night. The company must find out which user did it, at what time, and from which IP address.\n\nWhich service has the answer?',
+    options: [
+      {
+        text: 'AWS CloudTrail',
+        isCorrect: true,
+        why: 'It records each action with who did it, when, and from where.',
+      },
+      {
+        text: 'AWS Config',
+        isCorrect: false,
+        why: 'It shows how the bucket was configured before, and is not the record of who called the API.',
+      },
+      {
+        text: 'Amazon CloudWatch metrics',
+        isCorrect: false,
+        why: 'They show numbers over time, such as the size of the bucket.',
+      },
+      {
+        text: 'VPC Flow Logs',
+        isCorrect: false,
+        why: 'They record connections of the network interfaces in a VPC, and not API calls.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html',
+      quote:
+        'You can identify who or what took which action, what resources were acted upon, when the event occurred, and other details to help you analyze and respond to activity in your AWS account.',
+    },
+  },
+  {
+    id: 'rule-for-public-buckets',
+    domain: 'secure',
+    text: 'The security team must see at any moment which Amazon S3 buckets do not have encryption with AWS KMS or are public, how each one was configured in the past, and be warned when one stops following the rules.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Turn on AWS Config, with managed rules for encryption and public access',
+        isCorrect: true,
+        why: 'It records the history of the configuration, and evaluates each bucket against the rules.',
+      },
+      {
+        text: 'Turn on AWS CloudTrail, and search the events',
+        isCorrect: false,
+        why: 'It records calls. The team would have to work out the state of each bucket from them.',
+      },
+      {
+        text: 'Turn on Amazon Inspector',
+        isCorrect: false,
+        why: 'It scans instances, images and functions, and not the configuration of buckets.',
+      },
+      {
+        text: 'Run a script each night that lists the buckets',
+        isCorrect: false,
+        why: 'It gives one picture per day, with no history, and has to be maintained.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html',
+      quote:
+        'AWS Config provides customizable, predefined rules called managed rules to help you get started.',
+    },
+  },
+  {
+    id: 'audit-and-control-s3-key',
+    domain: 'secure',
+    text: 'A company keeps contracts in Amazon S3. The security team must choose who can use the encryption key, turn it off at any moment, and see each use of it in the logs.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Server-side encryption with a customer managed key in AWS KMS (SSE-KMS)',
+        isCorrect: true,
+        why: 'The team controls the key policy and the state of the key, and AWS CloudTrail records its use.',
+      },
+      {
+        text: 'Server-side encryption with Amazon S3 managed keys (SSE-S3)',
+        isCorrect: false,
+        why: 'It encrypts, but the company does not control or audit the key.',
+      },
+      {
+        text: 'Server-side encryption with keys that the customer provides (SSE-C)',
+        isCorrect: false,
+        why: 'The company would have to keep the keys and send one with each request.',
+      },
+      {
+        text: 'Encryption in the application, with a key saved in the code',
+        isCorrect: false,
+        why: 'The key would be exposed, and no log would show its use.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html',
+      quote:
+        'To download an object encrypted with an AWS KMS key, you need kms:Decrypt permissions for the key.',
+    },
+  },
+  {
+    id: 'database-password-rotation',
+    domain: 'secure',
+    text: 'An application has the password of its Amazon RDS database in a configuration file. The password must leave the file, and change every 30 days with no interruption.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Store the password in AWS Secrets Manager with automatic rotation, and read it when the application connects',
+        isCorrect: true,
+        why: 'The service changes the password in the secret and in the database.',
+      },
+      {
+        text: 'Store the password in Parameter Store as a SecureString, and change it by hand',
+        isCorrect: false,
+        why: 'It leaves the file, but someone would have to change it every 30 days in two places.',
+      },
+      {
+        text: 'Encrypt the configuration file with AWS KMS',
+        isCorrect: false,
+        why: 'The password would still be in the file, and would not change.',
+      },
+      {
+        text: 'Store the file in a private Amazon S3 bucket',
+        isCorrect: false,
+        why: 'It changes where the password is, and does not rotate it.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html',
+      quote:
+        'With Secrets Manager, you can configure an automatic rotation schedule for your secrets.',
+    },
+  },
+  {
+    id: 'encrypt-existing-database',
+    domain: 'secure',
+    text: 'A company has an Amazon RDS for PostgreSQL DB instance that was created without encryption. A new policy says that all the data must be encrypted at rest.\n\nWhat should a solutions architect do?',
+    options: [
+      {
+        text: 'Copy a snapshot of the DB instance with a KMS key, and restore a new DB instance from the copy',
+        isCorrect: true,
+        why: 'The encryption is chosen when the instance is created, so the data goes to a new and encrypted one.',
+      },
+      {
+        text: 'Modify the DB instance, and turn on the encryption',
+        isCorrect: false,
+        why: 'The encryption of a DB instance that exists cannot be turned on by a change.',
+      },
+      {
+        text: 'Turn on Multi-AZ, and encrypt only the standby',
+        isCorrect: false,
+        why: 'The standby has the same encryption as the primary.',
+      },
+      {
+        text: 'Require TLS for the connections to the database',
+        isCorrect: false,
+        why: 'It protects the data in transit, and not at rest.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html',
+      quote:
+        'To use a different KMS key, or to encrypt an unencrypted DB instance, create a new DB instance with the KMS key that you want.',
+    },
+  },
+  {
+    id: 'certificate-renews-alone',
+    domain: 'secure',
+    text: 'A site behind an Application Load Balancer was down because its TLS certificate expired. The domain is in Amazon Route 53. The company wants that this never needs manual work again.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Request a public certificate in AWS Certificate Manager with DNS validation, and use it in the load balancer',
+        isCorrect: true,
+        why: 'ACM renews it by itself while the validation record exists and the certificate is in use.',
+      },
+      {
+        text: 'Import a certificate of another company into AWS Certificate Manager',
+        isCorrect: false,
+        why: 'ACM does not renew certificates that were imported.',
+      },
+      {
+        text: 'Request a public certificate in AWS Certificate Manager with email validation',
+        isCorrect: false,
+        why: 'Someone has to approve an email for each renewal.',
+      },
+      {
+        text: 'Save the certificate in AWS Secrets Manager',
+        isCorrect: false,
+        why: 'It would be stored safely, and would expire on the same day.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html',
+      quote:
+        'This means that ACM will either renew your certificates automatically (if you are using DNS validation), or it will send you email notices when expiration is approaching.',
+    },
+  },
+  {
+    id: 'same-key-two-regions',
+    domain: 'secure',
+    text: 'An application encrypts data in one Region, and the data is copied to another. The application in the second Region must decrypt it, also when the first Region is not available, and without encrypting it again.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Use an AWS KMS multi-Region key, with a replica in the second Region',
+        isCorrect: true,
+        why: 'Both keys have the same material, so what one encrypts the other decrypts, with no call to the first Region.',
+      },
+      {
+        text: 'Use a customer managed key, and call AWS KMS in the first Region',
+        isCorrect: false,
+        why: 'It would not work when the first Region is not available.',
+      },
+      {
+        text: 'Create a different key with the same alias in the second Region',
+        isCorrect: false,
+        why: 'The alias is only a name. The key would have other material.',
+      },
+      {
+        text: 'Turn on automatic rotation for the key',
+        isCorrect: false,
+        why: 'It changes the material over time, and does not take the key to another Region.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html',
+      quote:
+        'Each set of related multi-Region keys has the same key material and key ID , so you can encrypt data in one AWS Region and decrypt it in a different AWS Region without re-encrypting or making a cross-Region call to AWS KMS.',
+    },
+  },
+  {
+    id: 'many-vpcs-and-office',
+    domain: 'secure',
+    text: 'A company has 40 VPCs in several accounts, and a data center. All of them must talk to each other over private addresses, and new VPCs are added every month.\n\nWhich solution meets the requirements with the **LEAST** operational overhead?',
+    options: [
+      {
+        text: 'Connect the VPCs and the data center to an AWS Transit Gateway',
+        isCorrect: true,
+        why: 'Each network has one connection to the center, and a new VPC is only one more attachment.',
+      },
+      {
+        text: 'Create a VPC peering connection between each pair of VPCs',
+        isCorrect: false,
+        why: 'It would take 780 connections, and peering does not carry the traffic to the data center.',
+      },
+      {
+        text: 'Create a VPN from the data center to each VPC',
+        isCorrect: false,
+        why: 'The VPCs would still not talk to each other, and there would be 40 VPNs to manage.',
+      },
+      {
+        text: 'Create an AWS PrivateLink endpoint for each VPC',
+        isCorrect: false,
+        why: 'It offers one service, and does not connect whole networks.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html',
+      quote:
+        'AWS Transit Gateway is a network transit hub used to interconnect virtual private clouds (VPCs) and on-premises networks.',
+    },
+  },
+  {
+    id: 'office-connection-this-week',
+    domain: 'secure',
+    text: 'A company must connect its office to a VPC this week. The traffic must be encrypted. It is small, and may change in speed. The cost must be low.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'An AWS Site-to-Site VPN connection',
+        isCorrect: true,
+        why: 'It uses the internet that the office already has, is encrypted, and is ready in a short time.',
+      },
+      {
+        text: 'An AWS Direct Connect connection',
+        isCorrect: false,
+        why: 'It takes weeks to install, costs more, and is not encrypted by default.',
+      },
+      {
+        text: 'An AWS Transit Gateway alone',
+        isCorrect: false,
+        why: 'It connects networks in AWS. The office would still need a VPN or Direct Connect to reach it.',
+      },
+      {
+        text: 'VPC peering with the office',
+        isCorrect: false,
+        why: 'Peering is only between VPCs.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html',
+      quote:
+        'VPN tunnel : An encrypted link where data can pass from the customer network to or from AWS.',
+    },
+  },
+  {
+    id: 'steady-private-bandwidth',
+    domain: 'performing',
+    text: 'A company copies 20 TB from its data center to AWS every day. Over the VPN, the speed changes a lot and the copy sometimes does not finish. The traffic should not use the public internet, and the solution is for the next years.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'An AWS Direct Connect connection',
+        isCorrect: true,
+        why: 'It is a private cable, with steady bandwidth and a lower price for each GB that leaves AWS.',
+      },
+      {
+        text: 'A second Site-to-Site VPN connection',
+        isCorrect: false,
+        why: 'It would also use the internet, with the same changes in speed.',
+      },
+      {
+        text: 'S3 Transfer Acceleration',
+        isCorrect: false,
+        why: 'It enters the AWS network at the edge, and still uses the public internet to get there.',
+      },
+      {
+        text: 'A NAT gateway in the VPC',
+        isCorrect: false,
+        why: 'It lets private subnets start connections to the outside. It does not connect a data center.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html',
+      quote:
+        'With this connection, you can create virtual interfaces directly to public AWS services (for example, to Amazon S3) or to Amazon VPC, bypassing internet service providers in your network path.',
+    },
+  },
+  {
+    id: 'one-service-many-customers',
+    domain: 'secure',
+    text: 'A company offers an API to hundreds of customers who have their own VPCs in AWS. Many of them use the same address ranges. The traffic must stay private, and the customers must reach only the API.\n\nWhich solution meets the requirements?',
+    options: [
+      {
+        text: 'Put the API behind a Network Load Balancer, and offer it as an endpoint service with AWS PrivateLink',
+        isCorrect: true,
+        why: 'Each customer creates an endpoint in their VPC, reaches only the service, and the ranges do not matter.',
+      },
+      {
+        text: 'Create a VPC peering connection with each customer',
+        isCorrect: false,
+        why: 'Ranges that overlap cannot be peered, and the networks would be connected to each other.',
+      },
+      {
+        text: 'Connect all the customers to one AWS Transit Gateway',
+        isCorrect: false,
+        why: 'Ranges that overlap would conflict, and each customer would be close to the network of the others.',
+      },
+      {
+        text: 'Publish the API on the internet, with a security group for each customer',
+        isCorrect: false,
+        why: 'The traffic would not stay private.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html',
+      quote:
+        'You can host your own AWS PrivateLink powered service, known as an endpoint service , and share it with other AWS customers.',
+    },
+  },
+  {
+    id: 'two-vpcs-lowest-cost',
+    domain: 'cost',
+    text: 'A company has two VPCs in the same Region, with address ranges that do not overlap. An application in one must read a database in the other over private addresses. There are no plans for more VPCs.\n\nWhich solution meets the requirements at the **LOWEST** cost?',
+    options: [
+      {
+        text: 'A VPC peering connection, with routes in both VPCs',
+        isCorrect: true,
+        why: 'There is no charge for the connection itself, and no gateway or appliance in the way.',
+      },
+      {
+        text: 'An AWS Transit Gateway with two attachments',
+        isCorrect: false,
+        why: 'It works, and charges by the hour for each attachment and for each GB.',
+      },
+      {
+        text: 'A Site-to-Site VPN between the VPCs',
+        isCorrect: false,
+        why: 'It adds an hourly charge and a limit of bandwidth.',
+      },
+      {
+        text: 'A NAT gateway in each VPC, and a public address for the database',
+        isCorrect: false,
+        why: 'The database would be exposed, and the traffic would not use private addresses.',
+      },
+    ],
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html',
+      quote:
+        'A VPC peering connection is a networking connection between two VPCs that enables you to route traffic between them using private IPv4 addresses or IPv6 addresses.',
+    },
+  },
 ];

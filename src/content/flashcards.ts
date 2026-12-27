@@ -657,4 +657,189 @@ export const FLASHCARDS: readonly Flashcard[] = [
         'If the primary origin is unavailable, or returns specific HTTP response status codes that indicate a failure, CloudFront automatically switches to the secondary origin.',
     },
   },
+  {
+    id: 'stateful-or-stateless',
+    domain: 'secure',
+    front:
+      'Which one needs a rule for the **answer**: the security group or the network ACL?',
+    back: 'The network ACL, because it is stateless. The answer goes to a port from 1024 to 65535.',
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html',
+      quote:
+        'NACLs are stateless , which means that information about previously sent or received traffic is not saved.',
+    },
+  },
+  {
+    id: 'nacl-rule-order',
+    domain: 'secure',
+    front:
+      'In a **network ACL**, rule 100 allows and rule 200 denies the same traffic. What happens?',
+    back: 'It is allowed. The lowest number that matches is applied, and the others are not read.',
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/userguide/nacl-rules.html',
+      quote:
+        "As soon as a rule matches traffic, it's applied regardless of any higher-numbered rule that might contradict it.",
+    },
+  },
+  {
+    id: 'shield-standard-or-advanced',
+    domain: 'secure',
+    front: 'What do you have to do to get **AWS Shield Standard**?',
+    back: 'Nothing. It is on for every customer, with no charge. Shield Advanced is paid, and adds a response team and cost protection.',
+    source: {
+      url: 'https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html',
+      quote:
+        'All AWS customers benefit from the automatic protection of Shield Standard, at no additional charge.',
+    },
+  },
+  {
+    id: 'network-firewall-use',
+    domain: 'secure',
+    front:
+      'You must inspect **all the traffic of a VPC**, or allow only some domains. Which service?',
+    back: 'AWS Network Firewall.',
+    source: {
+      url: 'https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html',
+      quote:
+        'AWS Network Firewall is a stateful, managed, network firewall and intrusion detection and prevention service for your virtual private cloud (VPC).',
+    },
+  },
+  {
+    id: 'macie-or-inspector',
+    domain: 'secure',
+    front:
+      '**Macie** or **Inspector**: which one looks at data, and which one at software?',
+    back: 'Macie looks for sensitive data in Amazon S3. Inspector looks for vulnerabilities in instances, images and functions.',
+    source: {
+      url: 'https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html',
+      quote:
+        'Macie also automates discovery and reporting of sensitive data to provide you with a better understanding of the data that your organization stores in Amazon S3.',
+    },
+  },
+  {
+    id: 'cloudtrail-or-config',
+    domain: 'secure',
+    front: '**CloudTrail** or **Config**: who did it, or how it was?',
+    back: 'CloudTrail says who called what, and when. Config says how the resource is and was configured.',
+    source: {
+      url: 'https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html',
+      quote:
+        'This includes how the resources are related to one another and how they were configured in the past so that you can see how the configurations and relationships change over time.',
+    },
+  },
+  {
+    id: 'security-hub-use',
+    domain: 'secure',
+    front:
+      'Where do you see the findings of many services and accounts **in one place**, compared with a standard?',
+    back: 'In AWS Security Hub.',
+    source: {
+      url: 'https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html',
+      quote:
+        'AWS Security Hub CSPM collects security data across AWS accounts, AWS services, and supported third-party products and helps you analyze your security trends and identify the highest priority security issues.',
+    },
+  },
+  {
+    id: 'detective-use',
+    domain: 'secure',
+    front:
+      'GuardDuty gave an alert. Which service helps to find the **root cause**?',
+    back: 'Amazon Detective.',
+    source: {
+      url: 'https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html',
+      quote:
+        'Amazon Detective helps you analyze, investigate, and quickly identify the root cause of security findings or suspicious activities.',
+    },
+  },
+  {
+    id: 'kms-decrypt-permission',
+    domain: 'secure',
+    front:
+      'A role has `s3:GetObject` and gets **AccessDenied** on an object with SSE-KMS. What is missing?',
+    back: '`kms:Decrypt` on the key.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html',
+      quote:
+        'To download an object encrypted with an AWS KMS key, you need kms:Decrypt permissions for the key.',
+    },
+  },
+  {
+    id: 'bucket-key-cost',
+    domain: 'cost',
+    front:
+      'Amazon S3 makes too many calls to **AWS KMS**, and the cost is high. What do you turn on?',
+    back: 'S3 Bucket Keys.',
+    source: {
+      url: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html',
+      quote:
+        'Using a bucket-level key for SSE-KMS can reduce AWS KMS request costs by up to 99 percent by decreasing the request traffic from Amazon S3 to AWS KMS.',
+    },
+  },
+  {
+    id: 'secret-or-parameter',
+    domain: 'secure',
+    front: '**Secrets Manager** or **Parameter Store**?',
+    back: 'Secrets Manager for credentials that rotate by themselves. Parameter Store for configuration.',
+    source: {
+      url: 'https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html',
+      quote:
+        'For secrets such as database credentials, API keys, or tokens, we recommend AWS Secrets Manager, which provides purpose built security controls including automatic rotation and cross-region replication.',
+    },
+  },
+  {
+    id: 'cloudhsm-use',
+    domain: 'secure',
+    front:
+      'The keys must be in **hardware that only your company controls**. Which service?',
+    back: 'AWS CloudHSM.',
+    source: {
+      url: 'https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html',
+      quote:
+        'A hardware security module (HSM) is a computing device that processes cryptographic operations and provides secure storage for cryptographic keys.',
+    },
+  },
+  {
+    id: 'peering-not-transitive',
+    domain: 'secure',
+    front: 'A is peered with B, and B with C. Can **A reach C**?',
+    back: 'No. Create a peering connection between A and C, or use a transit gateway.',
+    source: {
+      url: 'https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html',
+      quote:
+        'You can create multiple VPC peering connections for each VPC that you own, but transitive peering relationships are not supported.',
+    },
+  },
+  {
+    id: 'direct-connect-encryption',
+    domain: 'secure',
+    front: 'Is **AWS Direct Connect** encrypted?',
+    back: 'Not by default. Use a VPN over it, or MACsec where it is supported.',
+    source: {
+      url: 'https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html',
+      quote:
+        'AWS Direct Connect does not encrypt your traffic that is in transit by default.',
+    },
+  },
+  {
+    id: 'client-or-site-vpn',
+    domain: 'secure',
+    front: '**Client VPN** or **Site-to-Site VPN**?',
+    back: 'Client VPN for people with a computer. Site-to-Site for a whole network, such as an office.',
+    source: {
+      url: 'https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html',
+      quote:
+        'With Client VPN, you can access your resources from any location using an OpenVPN-based VPN client.',
+    },
+  },
+  {
+    id: 'vpn-as-backup',
+    domain: 'resilient',
+    front: 'What is the cheapest **backup** for a Direct Connect connection?',
+    back: 'A Site-to-Site VPN. It uses the internet, and has two tunnels.',
+    source: {
+      url: 'https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html',
+      quote:
+        'Each VPN connection includes two VPN tunnels which you can simultaneously use for high availability.',
+    },
+  },
 ];

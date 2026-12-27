@@ -1202,4 +1202,354 @@ CloudFront is there, and the bucket is still open. The lab closes it without clo
       'origin-failover-use',
     ],
   },
+  {
+    id: 'filter-the-traffic',
+    tasks: ['1.2'],
+    title: 'Security groups, network ACLs, WAF and Shield',
+    note: `**The system**
+
+A request to the shop passes several filters. Each one sees a different thing.
+
+\`\`\`
+internet
+   |
+ Shield        floods of traffic (DDoS)
+   |
+ WAF           the content of the HTTP request
+   |
+ network ACL   addresses and ports, at the subnet
+   |
+ security group   addresses and ports, at the resource
+   |
+ web server ----> security group ----> database
+\`\`\`
+
+DDoS is distributed denial of service: many computers that send traffic to bring a site down.
+
+**The two filters of a VPC**
+
+| | Security group | Network ACL |
+|---|---|---|
+| Is on | The resource (its network interface) | The subnet |
+| Remembers the connection | Yes, the answer goes back by itself | No, the answer needs its own rule |
+| Rules | Only allow | Allow and deny |
+| Order | All the rules together | From the lowest number, and the first match wins |
+| Source | Addresses, or **another security group** | Addresses |
+
+The answer goes back to an **ephemeral port**, from 1024 to 65535. A custom network ACL must let it pass.
+
+**How to decide**
+
+| Need | Use |
+|---|---|
+| The database only talks to the web servers | A security group with the web group as the source |
+| Block one address or range | A deny rule in the network ACL, or AWS WAF for HTTP |
+| SQL injection, cross-site scripting | AWS WAF |
+| Too many requests from one address | A rate-based rule in AWS WAF |
+| Protection from DDoS, with a response team and cost protection | AWS Shield Advanced |
+| Inspect all the traffic of a VPC, or allow only some domains | AWS Network Firewall |
+| The same rules in many accounts | AWS Firewall Manager |
+| A shell on a private server | Session Manager, with no open port |
+
+AWS WAF works on CloudFront, Application Load Balancer, API Gateway and some other services. It does not work on a Network Load Balancer.
+
+**Clues in the exam**
+
+- "Block a specific IP address": a security group cannot, because it has no deny.
+- "Connections hang after a change in the network ACL": the ephemeral ports.
+- "No bastion host", "no SSH keys": AWS Systems Manager Session Manager.
+- "Layer 7": WAF. "Layers 3 and 4": Shield.
+
+**Same decision, other systems**
+
+- A forum attacked by one robot: a rate-based rule.
+- A bank that must inspect what leaves its VPC: Network Firewall.
+- A three-tier application: three security groups, each one with the previous as its source.
+
+**Where it goes wrong**
+
+The way in is open, and nobody thought of the answer. The lab is that connection that hangs.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html',
+        quote:
+          'NACLs are stateless , which means that information about previously sent or received traffic is not saved.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html',
+        quote:
+          'AWS WAF is a web application firewall that lets you monitor the HTTP(S) requests that are forwarded to your protected web application resources.',
+      },
+    ],
+    probe: ['block-one-address', 'sql-injection-on-site'],
+    lab: 'net-1',
+    practice: [
+      'admin-access-no-open-port',
+      'too-many-requests-one-client',
+      'database-only-from-web-tier',
+    ],
+    cards: [
+      'stateful-or-stateless',
+      'nacl-rule-order',
+      'shield-standard-or-advanced',
+      'network-firewall-use',
+    ],
+  },
+  {
+    id: 'detect-and-audit',
+    tasks: ['1.2'],
+    title: 'GuardDuty, Macie, Inspector and Security Hub',
+    note: `**The system**
+
+The filters stop what you expected. Someone also has to look at what happens inside the account.
+
+\`\`\`
+API calls, DNS, VPC flow logs --> GuardDuty --+
+content of the buckets ---------> Macie ------+--> Security Hub
+packages on the servers --------> Inspector --+        |
+                                                       v
+                                                  EventBridge --> SNS --> team
+\`\`\`
+
+**One question for each service**
+
+| Question | Service |
+|---|---|
+| Is someone attacking, or using a stolen key? | Amazon GuardDuty |
+| Is there personal data in my buckets? | Amazon Macie |
+| Do my servers, images or functions have a known vulnerability? | Amazon Inspector |
+| Where do I see everything, and how do I compare with a standard? | AWS Security Hub |
+| What was the cause of this alert? | Amazon Detective |
+| **Who** made this call, and when? | AWS CloudTrail |
+| **How** is this resource configured, and how was it before? | AWS Config |
+| How is it **working** now: CPU, errors, logs? | Amazon CloudWatch |
+| Where is the compliance report of AWS, for the auditor? | AWS Artifact |
+
+Each result is a **finding**. The documentation of today calls the part of Security Hub that checks standards **Security Hub CSPM**. The exam says only Security Hub.
+
+**Find and act**
+
+These services detect. They do not repair. To act, a rule in Amazon EventBridge sends the finding to a topic, or to an AWS Lambda function. AWS Config can also start a correction through AWS Systems Manager.
+
+**Clues in the exam**
+
+- "Sensitive data", "credit cards", "in Amazon S3": Macie.
+- "Malicious IP address", "unusual behavior", "cryptocurrency": GuardDuty.
+- "CVE", "unpatched", "network exposure": Inspector.
+- "Must detect resources that do not follow the rule": AWS Config.
+- "Audit the API calls": CloudTrail.
+
+**Same decision, other systems**
+
+- A clinic that receives documents in a bucket: Macie.
+- A company with 50 accounts and one security team: Security Hub.
+- An application in containers: Inspector on the images in Amazon ECR.
+
+**Where it goes wrong**
+
+Every finding sends an email, and the team stops reading. The lab keeps only what is serious.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html',
+        quote:
+          'Amazon GuardDuty is a threat detection service that continuously monitors, analyzes, and processes AWS data sources and logs in your AWS environment.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html',
+        quote:
+          'AWS Config provides a detailed view of the configuration of AWS resources in your AWS account.',
+      },
+    ],
+    probe: ['find-personal-data-in-s3', 'strange-api-calls'],
+    lab: 'detect-1',
+    practice: [
+      'old-packages-on-servers',
+      'who-deleted-the-bucket',
+      'rule-for-public-buckets',
+    ],
+    cards: [
+      'macie-or-inspector',
+      'cloudtrail-or-config',
+      'security-hub-use',
+      'detective-use',
+    ],
+  },
+  {
+    id: 'keys-and-secrets',
+    tasks: ['1.3'],
+    title: 'Keys, certificates and secrets',
+    note: `**The system**
+
+The shop protects data in two moments, and has passwords to keep.
+
+\`\`\`
+customer ==== TLS, certificate from ACM ====> load balancer
+                                                   |
+                                               web server
+                                                |       |
+                   password, from Secrets Manager       |
+                                                v       v
+                                         database      S3 bucket
+                                              \\         /
+                                         encrypted with AWS KMS
+\`\`\`
+
+- **In transit**: the data travels, protected by TLS and a certificate.
+- **At rest**: the data is on a disk, encrypted with a key.
+
+**Two permissions, not one**
+
+To read an object encrypted with AWS KMS, a role needs \`s3:GetObject\` on the object **and** \`kms:Decrypt\` on the key. The key has its own **key policy**.
+
+**Which key**
+
+| Key | Control | Use |
+|---|---|---|
+| S3 managed (SSE-S3) | None, and no cost | The default of Amazon S3 |
+| AWS managed key | You see its use, and cannot change its policy | Simple encryption, one account |
+| Customer managed key | Policy, rotation, other accounts | Audit, control and sharing |
+| AWS CloudHSM | Hardware that only you use | Rules that ask for it |
+
+**How to decide**
+
+| Need | Use |
+|---|---|
+| Password that changes by itself | AWS Secrets Manager |
+| Configuration, or a simple secret at no cost | Parameter Store, of AWS Systems Manager |
+| A public certificate that renews by itself | AWS Certificate Manager (ACM), validated by DNS |
+| The same key in two Regions | A multi-Region key in AWS KMS |
+| Fewer calls to AWS KMS from Amazon S3 | S3 Bucket Keys |
+
+**Clues in the exam**
+
+- "Rotate the credentials automatically": Secrets Manager.
+- "Control who uses the key", "audit": customer managed key.
+- "Encrypt a database that exists": copy its snapshot with a key, and restore.
+- "FIPS 140 Level 3, single-tenant": CloudHSM.
+- "Accept only HTTPS" in a bucket: deny when \`aws:SecureTransport\` is false.
+
+**Same decision, other systems**
+
+- A clinic that must prove who opened each record: customer managed key, with CloudTrail.
+- A site with one domain and a load balancer: a certificate of ACM.
+- An application with a password in its code: Secrets Manager.
+
+**Where it goes wrong**
+
+The role can read the bucket, and gets AccessDenied. The error does not say that it comes from the key. The lab is this one.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html',
+        quote:
+          'You can also use IAM policies and grants to control access to the KMS key, but every KMS key must have a key policy.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html',
+        quote:
+          'Secrets Manager helps you improve your security posture, because you no longer need hard-coded credentials in application source code.',
+      },
+    ],
+    probe: ['audit-and-control-s3-key', 'database-password-rotation'],
+    lab: 'kms-1',
+    practice: [
+      'encrypt-existing-database',
+      'certificate-renews-alone',
+      'same-key-two-regions',
+    ],
+    cards: [
+      'kms-decrypt-permission',
+      'bucket-key-cost',
+      'secret-or-parameter',
+      'cloudhsm-use',
+    ],
+  },
+  {
+    id: 'connect-networks',
+    tasks: ['1.2', '3.4', '4.4'],
+    title: 'VPN, Direct Connect, peering and Transit Gateway',
+    note: `**The system**
+
+The shop now has several VPCs, an office and a data center. A VPC talks to nobody until someone connects it.
+
+\`\`\`
+VPC orders ---+
+VPC reports --+-- transit gateway --+-- VPN over the internet --> office
+VPC payments -+                     +-- Direct Connect ---------> data center
+\`\`\`
+
+**Between VPCs**
+
+| Need | Use |
+|---|---|
+| Two or three VPCs, at the lowest cost | VPC peering |
+| Many VPCs, and the data center too | AWS Transit Gateway |
+| Offer **one service**, and not the whole network | AWS PrivateLink |
+| Accounts that use the same subnets | VPC sharing, with AWS RAM |
+
+Peering is **not transitive**: if A talks to B, and B to C, A does not reach C. Peering and Transit Gateway need address ranges that do not overlap. PrivateLink works even when they do.
+
+**To the company**
+
+| | Site-to-Site VPN | Direct Connect |
+|---|---|---|
+| Path | The internet | A private cable |
+| Ready in | Minutes or hours | Weeks or months |
+| Encrypted | Yes | Not by default |
+| Bandwidth | 1.25 Gbps for a standard tunnel | Up to 100 or 400 Gbps, and steady |
+| Cost | Low | Higher, with a lower price per GB |
+
+**AWS Client VPN** is for people with a laptop. **Direct Connect gateway** reaches VPCs in several Regions with one connection.
+
+**How to decide**
+
+1. Is it needed now, or is it cheap and temporary? VPN.
+2. Does it need steady bandwidth, or move a lot of data every day? Direct Connect.
+3. Must it survive a failure? Direct Connect with a VPN as backup, or two Direct Connect connections in different places.
+4. Must it be private **and** encrypted? A VPN over Direct Connect, or MACsec.
+
+**Each connection needs a route**
+
+A connection only makes the path possible. The route table of **each side** has to send the traffic there, and the security groups have to accept it.
+
+**Clues in the exam**
+
+- "Hub", "hundreds of VPCs", "simplify": Transit Gateway.
+- "Consistent network performance": Direct Connect.
+- "Expose the service to customers, with no access to the VPC": PrivateLink with a Network Load Balancer.
+
+**Same decision, other systems**
+
+- A bank that copies terabytes each night: Direct Connect.
+- A company that sells an API to other AWS customers: PrivateLink.
+- A store that opens next week: VPN.
+
+**Where it goes wrong**
+
+The peering connection was accepted, and there is no route. Or there is a route on one side only. The lab is this one.`,
+    sources: [
+      {
+        url: 'https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html',
+        quote:
+          'AWS Transit Gateway is a network transit hub used to interconnect virtual private clouds (VPCs) and on-premises networks.',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html',
+        quote:
+          'A VPC peering connection is a networking connection between two VPCs that enables you to route traffic between them using private IPv4 addresses or IPv6 addresses.',
+      },
+    ],
+    probe: ['many-vpcs-and-office', 'office-connection-this-week'],
+    lab: 'net-2',
+    practice: [
+      'steady-private-bandwidth',
+      'one-service-many-customers',
+      'two-vpcs-lowest-cost',
+    ],
+    cards: [
+      'peering-not-transitive',
+      'direct-connect-encryption',
+      'client-or-site-vpn',
+      'vpn-as-backup',
+    ],
+  },
 ];
