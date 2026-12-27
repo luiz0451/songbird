@@ -1,2 +1,4 @@
 .DS_Store
+*.bun-build
+dist/
 node_modules/

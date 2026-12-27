@@ -1,0 +1,70 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with: {version: 12}
+      - uses: actions/setup-node@v6
+        with: {node-version: 26, cache: pnpm}
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f compose.json up -d --wait
+      - run: pnpm verify
+
+  # On each system, because every binary has to run once before it is published.
+  build:
+    strategy:
+      matrix:
+        include:
+          - {os: macos-15, target: darwin-arm64}
+          - {os: macos-15-intel, target: darwin-x64}
+          - {os: ubuntu-24.04-arm, target: linux-arm64}
+          - {os: ubuntu-24.04, target: linux-x64}
+          - {os: windows-2025, target: windows-x64}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: {shell: bash}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with: {version: 12}
+      - uses: actions/setup-node@v6
+        with: {node-version: 26, cache: pnpm}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.4}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: The version is the one of the tag
+        run: test "v$(./dist/songbird --version | tr -d '\r')" = "$GITHUB_REF_NAME"
+      - if: runner.os != 'Windows'
+        run: tar -czf songbird-${{ matrix.target }}.tar.gz LICENSE README.md -C dist songbird
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive LICENSE, README.md, dist/songbird.exe songbird-${{ matrix.target }}.zip
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.target }}
+          path: songbird-*
+          if-no-files-found: error
+
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with: {merge-multiple: true}
+      - run: sha256sum songbird-* > checksums.txt
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes songbird-* checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}

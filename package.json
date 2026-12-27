@@ -1,11 +1,12 @@
 {
   "name": "songbird",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
+    "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --external '@opentui/core-linux-*-musl' src/main.ts --outfile dist/songbird",
     "typecheck": "tsc",
     "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt .",
